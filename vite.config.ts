@@ -9,4 +9,9 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    // Evita que o Vite tente apagar dist/ inteiro antes de escrever — alguns
+    // ambientes (ex.: pastas montadas via bridge) não permitem unlink de arquivos.
+    emptyOutDir: false,
+  },
 });

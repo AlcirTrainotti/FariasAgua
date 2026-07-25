@@ -36,12 +36,39 @@ export const movimentoEstoque = [
   { hora: "11:02", tipo: "Saída (venda)", produto: "Garrafão 20L retornável", qtd: "2", trajeto: "Carro 03 → Cliente", resp: "Marcos S." },
 ];
 
+// Fotos de uso livre (Pexels) usadas apenas para ilustrar o layout — substituir por
+// fotos reais dos produtos Lind'água assim que o cliente enviar o material próprio.
 export const produtos = [
-  { nome: "Garrafão 20L Retornável", meta: "Policarbonato · Caução R$ 20,00", preco: "R$ 12,00" },
-  { nome: "Garrafão 10L Retornável", meta: "Policarbonato · Caução R$ 15,00", preco: "R$ 9,00" },
-  { nome: "Galão 5L Descartável", meta: "PET · Sem retorno", preco: "R$ 7,50" },
-  { nome: "Água Mineral 1.500ml (pack 6)", meta: "PET · Sem retorno", preco: "R$ 14,00" },
-  { nome: "Gelo em Cubo 2kg", meta: "Saco plástico · Sem retorno", preco: "R$ 8,00" },
+  {
+    nome: "Garrafão 20L Retornável",
+    meta: "Policarbonato · Caução R$ 20,00",
+    preco: "R$ 12,00",
+    imagem: "https://images.pexels.com/photos/33957225/pexels-photo-33957225.jpeg?auto=compress&cs=tinysrgb&w=600",
+  },
+  {
+    nome: "Garrafão 10L Retornável",
+    meta: "Policarbonato · Caução R$ 15,00",
+    preco: "R$ 9,00",
+    imagem: "https://images.pexels.com/photos/20612772/pexels-photo-20612772.jpeg?auto=compress&cs=tinysrgb&w=600",
+  },
+  {
+    nome: "Galão 5L Descartável",
+    meta: "PET · Sem retorno",
+    preco: "R$ 7,50",
+    imagem: "https://images.pexels.com/photos/9171165/pexels-photo-9171165.jpeg?auto=compress&cs=tinysrgb&w=600",
+  },
+  {
+    nome: "Água Mineral 1.500ml (pack 6)",
+    meta: "PET · Sem retorno",
+    preco: "R$ 14,00",
+    imagem: "https://images.pexels.com/photos/1540235/pexels-photo-1540235.jpeg?auto=compress&cs=tinysrgb&w=600",
+  },
+  {
+    nome: "Gelo em Cubo 2kg",
+    meta: "Saco plástico · Sem retorno",
+    preco: "R$ 8,00",
+    imagem: "https://images.pexels.com/photos/4641426/pexels-photo-4641426.jpeg?auto=compress&cs=tinysrgb&w=600",
+  },
 ];
 
 export const estoqueMovimentos = [

@@ -9,6 +9,7 @@ import {
   Truck,
   Users,
   LogOut,
+  Smartphone,
 } from "lucide-react";
 
 const items = [
@@ -50,6 +51,13 @@ export default function Sidebar() {
         ))}
       </nav>
 
+      <NavLink
+        to="/mobile"
+        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-slate-300/80 hover:text-white hover:bg-white/5 transition-colors border border-white/10 mb-1"
+      >
+        <Smartphone size={16} />
+        Ver app do entregador
+      </NavLink>
       <button className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
         <LogOut size={16} />
         Sair do sistema

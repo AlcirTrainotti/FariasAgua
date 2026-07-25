@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, ImagePlus, Droplet, X } from "lucide-react";
+import { Plus, ImagePlus, X } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { produtos } from "@/data/mock";
 
@@ -21,8 +21,8 @@ export default function Produtos() {
       <div className="grid grid-cols-3 gap-4">
         {produtos.map((p) => (
           <Card key={p.nome} className="p-0 overflow-hidden">
-            <div className="h-24 bg-navy-light flex items-center justify-center">
-              <Droplet size={28} className="text-navy/50" strokeWidth={1.6} />
+            <div className="h-32 bg-navy-light overflow-hidden">
+              <img src={p.imagem} alt={p.nome} className="h-full w-full object-cover" loading="lazy" />
             </div>
             <div className="p-4">
               <div className="font-semibold text-[13.5px] text-ink">{p.nome}</div>

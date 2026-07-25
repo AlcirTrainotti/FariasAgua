@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import Login from "./pages/Login";
+import MobilePreview from "./pages/MobilePreview";
 import Dashboard from "./pages/Dashboard";
 import Produtos from "./pages/Produtos";
 import Estoque from "./pages/Estoque";
@@ -14,6 +15,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/mobile" element={<MobilePreview />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/produtos" element={<Produtos />} />
