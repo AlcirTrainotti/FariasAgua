@@ -31,25 +31,27 @@ export default function Parceiros() {
       </div>
 
       {tab === "fornecedores" ? (
-        <div className="grid grid-cols-[280px_1fr] gap-5">
-          <Card className="p-3 h-fit">
-            {fornecedores.map((f, i) => (
-              <button
-                key={f.nome}
-                onClick={() => setSelected(i)}
-                className={`w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${
-                  selected === i ? "bg-navy-light" : "hover:bg-slate-50"
-                }`}
-              >
-                <span className="h-9 w-9 rounded-full bg-navy text-white flex items-center justify-center text-[12px] font-display font-semibold shrink-0">
-                  {f.sigla}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-ink truncate">{f.nome}</div>
-                  <div className="text-[11px] text-slate-500 truncate">{f.sub}</div>
-                </div>
-              </button>
-            ))}
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
+          <Card className="p-3 lg:h-fit overflow-x-auto lg:overflow-visible">
+            <div className="flex lg:flex-col gap-1 lg:gap-0">
+              {fornecedores.map((f, i) => (
+                <button
+                  key={f.nome}
+                  onClick={() => setSelected(i)}
+                  className={`w-56 lg:w-full shrink-0 lg:shrink flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${
+                    selected === i ? "bg-navy-light" : "hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="h-9 w-9 rounded-full bg-navy text-white flex items-center justify-center text-[12px] font-display font-semibold shrink-0">
+                    {f.sigla}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-ink truncate">{f.nome}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{f.sub}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
           </Card>
 
           <div className="space-y-5">
@@ -67,7 +69,7 @@ export default function Parceiros() {
                   </a>
                 }
               />
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <dl className="text-[12.5px] divide-y divide-slate-50">
                   <Row label="Razão social" value="Lind'água da Serra Distribuidora" />
                   <Row label="CNPJ" value="00.000.000/0001-00" />
@@ -124,26 +126,28 @@ export default function Parceiros() {
 
             <Card>
               <CardHeader title="Histórico de compras" />
-              <table className="table-clean">
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>NF</th>
-                    <th>Itens</th>
-                    <th>Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comprasHistorico.map((c, i) => (
-                    <tr key={i}>
-                      <td className="text-slate-500">{c.data}</td>
-                      <td>{c.nf}</td>
-                      <td>{c.itens}</td>
-                      <td className="font-medium">{c.total}</td>
+              <div className="overflow-x-auto -mx-1">
+                <table className="table-clean min-w-[420px] sm:min-w-0">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>NF</th>
+                      <th>Itens</th>
+                      <th>Total</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {comprasHistorico.map((c, i) => (
+                      <tr key={i}>
+                        <td className="text-slate-500">{c.data}</td>
+                        <td>{c.nf}</td>
+                        <td>{c.itens}</td>
+                        <td className="font-medium">{c.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </Card>
           </div>
         </div>
@@ -153,30 +157,32 @@ export default function Parceiros() {
             Cadastro simplificado de clientes (não prioritário nesta fase). Nome, telefone e endereço são coletados
             automaticamente durante a venda pelo app do entregador.
           </p>
-          <table className="table-clean">
-            <thead>
-              <tr>
-                <th>Nome</th>
-                <th>Telefone</th>
-                <th>Bairro</th>
-                <th>Última compra</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="font-medium">Sr. Antônio</td>
-                <td>(47) 9 8888-1111</td>
-                <td>Centro</td>
-                <td>25/07/2026</td>
-              </tr>
-              <tr>
-                <td className="font-medium">Padaria Bom Pão</td>
-                <td>(47) 9 8888-2222</td>
-                <td>América</td>
-                <td>24/07/2026</td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="overflow-x-auto -mx-1">
+            <table className="table-clean min-w-[480px] sm:min-w-0">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Telefone</th>
+                  <th>Bairro</th>
+                  <th>Última compra</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="font-medium">Sr. Antônio</td>
+                  <td>(47) 9 8888-1111</td>
+                  <td>Centro</td>
+                  <td>25/07/2026</td>
+                </tr>
+                <tr>
+                  <td className="font-medium">Padaria Bom Pão</td>
+                  <td>(47) 9 8888-2222</td>
+                  <td>América</td>
+                  <td>24/07/2026</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </div>

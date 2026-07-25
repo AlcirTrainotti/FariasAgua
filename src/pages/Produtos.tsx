@@ -8,17 +8,17 @@ export default function Produtos() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-display font-semibold text-navy-dark">Cadastro de produtos</h2>
           <p className="text-xs text-slate-500 mt-0.5">Configure as características de cada tipo de água vendida e controlada.</p>
         </div>
-        <button className="btn-primary" onClick={() => setOpen(true)}>
+        <button className="btn-primary self-start" onClick={() => setOpen(true)}>
           <Plus size={16} /> Novo produto
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {produtos.map((p) => (
           <Card key={p.nome} className="p-0 overflow-hidden">
             <div className="h-32 bg-navy-light overflow-hidden">
@@ -42,7 +42,7 @@ export default function Produtos() {
 
       {open && (
         <div className="fixed inset-0 z-50 bg-navy-dark/50 flex items-center justify-center p-5" onClick={() => setOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[88vh] overflow-y-auto p-7" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between mb-1">
               <h3 className="font-display font-semibold text-navy-dark text-[15px]">Novo produto</h3>
               <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-600">
@@ -59,7 +59,7 @@ export default function Produtos() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
               <Field label="Nome do produto" placeholder="Ex.: Garrafão 20L Retornável" />
               <SelectField label="Categoria" options={["Água retornável (casco)", "Água descartável", "Gelo", "Acessório"]} />
               <SelectField label="Volume" options={["20 L", "10 L", "5 L", "1.500 ml", "510 ml"]} />

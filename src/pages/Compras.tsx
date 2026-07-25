@@ -12,7 +12,7 @@ export default function Compras() {
 
       <Card>
         <CardHeader title="Nova compra" action={<button className="btn-primary">Salvar compra</button>} />
-        <div className="grid grid-cols-4 gap-4 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
           <div>
             <label className="label">Fornecedor</label>
             <select className="input">
@@ -38,30 +38,32 @@ export default function Compras() {
           </div>
         </div>
 
-        <table className="table-clean">
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th>Qtd.</th>
-              <th>Valor unit.</th>
-              <th>Subtotal</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="font-medium">Garrafão 20L Retornável</td>
-              <td>200</td>
-              <td>R$ 7,80</td>
-              <td>R$ 1.560,00</td>
-            </tr>
-            <tr>
-              <td className="font-medium">Garrafão 10L Retornável</td>
-              <td>80</td>
-              <td>R$ 5,90</td>
-              <td>R$ 472,00</td>
-            </tr>
-          </tbody>
-        </table>
+        <div className="overflow-x-auto -mx-1">
+          <table className="table-clean min-w-[440px] sm:min-w-0">
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>Qtd.</th>
+                <th>Valor unit.</th>
+                <th>Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="font-medium">Garrafão 20L Retornável</td>
+                <td>200</td>
+                <td>R$ 7,80</td>
+                <td>R$ 1.560,00</td>
+              </tr>
+              <tr>
+                <td className="font-medium">Garrafão 10L Retornável</td>
+                <td>80</td>
+                <td>R$ 5,90</td>
+                <td>R$ 472,00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div className="text-right mt-4 text-sm">
           <span className="text-slate-500">Total da compra: R$ 2.032,00 + frete R$ 60,00 = </span>
@@ -71,32 +73,34 @@ export default function Compras() {
 
       <Card>
         <CardHeader title="Histórico de compras" />
-        <table className="table-clean">
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Fornecedor</th>
-              <th>NF</th>
-              <th>Itens</th>
-              <th>Total</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {comprasHistorico.map((c, i) => (
-              <tr key={i}>
-                <td className="text-slate-500">{c.data}</td>
-                <td className="font-medium">{c.fornecedor}</td>
-                <td>{c.nf}</td>
-                <td>{c.itens}</td>
-                <td>{c.total}</td>
-                <td>
-                  <Badge tone="success">{c.status}</Badge>
-                </td>
+        <div className="overflow-x-auto -mx-1">
+          <table className="table-clean min-w-[520px] sm:min-w-0">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Fornecedor</th>
+                <th>NF</th>
+                <th>Itens</th>
+                <th>Total</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {comprasHistorico.map((c, i) => (
+                <tr key={i}>
+                  <td className="text-slate-500">{c.data}</td>
+                  <td className="font-medium">{c.fornecedor}</td>
+                  <td>{c.nf}</td>
+                  <td>{c.itens}</td>
+                  <td>{c.total}</td>
+                  <td>
+                    <Badge tone="success">{c.status}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

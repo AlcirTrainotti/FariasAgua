@@ -10,7 +10,7 @@ export default function Frota() {
         <p className="text-xs text-slate-500 mt-0.5">Estoque por filial e status dos carros para gestão de carga/descarga.</p>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {filiais.map((f) => (
           <Card key={f.nome}>
             <h3 className="text-[14px] font-semibold text-navy-dark mb-3">{f.nome}</h3>
@@ -41,7 +41,7 @@ export default function Frota() {
 
       <Card>
         <CardHeader title="Carros — Base Joinville" />
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {carrosBase.map((c) => (
             <div key={c.nome} className="card p-4">
               <div className="flex items-center gap-2 mb-2">

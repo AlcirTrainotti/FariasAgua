@@ -16,7 +16,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard label="Faturamento hoje" value={kpis.faturamentoHoje} icon={DollarSign} delta={kpis.faturamentoDelta} trend="up" />
         <KpiCard label="Entregas hoje" value={String(kpis.entregasHoje)} icon={Truck} delta={kpis.entregasSub} trend="up" />
         <KpiCard label="Estoque em galões (base)" value={kpis.estoqueBase} icon={Package} delta={kpis.estoqueDelta} trend="down" />
@@ -29,7 +29,7 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card>
           <CardHeader title="Vendas e faturamento" subtitle="Últimos 7 dias" />
           <ResponsiveContainer width="100%" height={220}>
@@ -73,32 +73,34 @@ export default function Dashboard() {
 
       <Card>
         <CardHeader title="Fluxo de movimento do estoque" subtitle="Base ⇄ Carros — hoje" />
-        <table className="table-clean">
-          <thead>
-            <tr>
-              <th>Hora</th>
-              <th>Tipo</th>
-              <th>Produto</th>
-              <th>Qtd.</th>
-              <th>Trajeto</th>
-              <th>Responsável</th>
-            </tr>
-          </thead>
-          <tbody>
-            {movimentoEstoque.map((m, i) => (
-              <tr key={i}>
-                <td className="text-slate-500">{m.hora}</td>
-                <td>
-                  <Badge tone={tipoTone[m.tipo] ?? "neutral"}>{m.tipo}</Badge>
-                </td>
-                <td className="font-medium">{m.produto}</td>
-                <td>{m.qtd}</td>
-                <td className="text-slate-500">{m.trajeto}</td>
-                <td>{m.resp}</td>
+        <div className="overflow-x-auto -mx-1">
+          <table className="table-clean min-w-[560px] sm:min-w-0">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Tipo</th>
+                <th>Produto</th>
+                <th>Qtd.</th>
+                <th>Trajeto</th>
+                <th>Responsável</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {movimentoEstoque.map((m, i) => (
+                <tr key={i}>
+                  <td className="text-slate-500">{m.hora}</td>
+                  <td>
+                    <Badge tone={tipoTone[m.tipo] ?? "neutral"}>{m.tipo}</Badge>
+                  </td>
+                  <td className="font-medium">{m.produto}</td>
+                  <td>{m.qtd}</td>
+                  <td className="text-slate-500">{m.trajeto}</td>
+                  <td>{m.resp}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

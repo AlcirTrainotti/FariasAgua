@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -15,12 +16,19 @@ const titles: Record<string, string> = {
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div className="flex min-h-screen bg-surface">
-      <Sidebar />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 min-w-0 flex flex-col">
-        <Topbar title={titles[pathname] ?? "Farias Água"} userName="Alcir Trainotti" role="Administrador" />
-        <main className="flex-1 px-8 py-6">
+        <Topbar
+          title={titles[pathname] ?? "Farias Água"}
+          userName="Alcir Trainotti"
+          role="Administrador"
+          onMenuClick={() => setMenuOpen(true)}
+        />
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
           <Outlet />
         </main>
       </div>

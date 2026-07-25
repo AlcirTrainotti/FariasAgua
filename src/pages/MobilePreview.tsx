@@ -42,7 +42,7 @@ export default function MobilePreview() {
   const go = (n: number) => setStep(Math.min(Math.max(n, 1), steps.length));
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-navy-dark via-navy to-brand-greenDark py-10 px-4 flex flex-col items-center">
+    <div className="min-h-screen bg-gradient-to-br from-navy-dark via-navy to-brand-greenDark py-6 sm:py-10 px-3 sm:px-4 flex flex-col items-center">
       <div className="w-full max-w-md text-center mb-6">
         <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/70 hover:text-white mb-4">
           <ArrowLeft size={14} /> Voltar ao sistema web
@@ -54,9 +54,9 @@ export default function MobilePreview() {
       </div>
 
       {/* Phone frame */}
-      <div className="bg-slate-950 rounded-[2.75rem] p-3 shadow-2xl">
+      <div className="bg-slate-950 rounded-[2.75rem] p-3 shadow-2xl w-[min(390px,92vw)]">
         <div className="w-[24px] h-[5px] bg-slate-800 rounded-full mx-auto mb-2" />
-        <div className="w-[360px] h-[720px] bg-surface rounded-[2rem] overflow-hidden flex flex-col relative">
+        <div className="w-full h-[min(720px,72vh)] min-h-[560px] bg-surface rounded-[2rem] overflow-hidden flex flex-col relative">
           <div className="flex justify-between items-center px-6 pt-3 pb-1 text-[11px] font-semibold text-ink shrink-0">
             <span>9:41</span>
             <span>●●● 100%</span>
