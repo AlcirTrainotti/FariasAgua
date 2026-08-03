@@ -40,9 +40,14 @@ async function nameLookups() {
   return { productMap, containerMap, locationMap };
 }
 
-export async function fetchBaseStockSummaries(): Promise<BaseStockSummary[]> {
+export type StatusFilter = "ativos" | "inativos" | "todos";
+
+export async function fetchBaseStockSummaries(status: StatusFilter = "ativos"): Promise<BaseStockSummary[]> {
+  let baseQuery = supabase.from("bases").select("*").order("name");
+  if (status !== "todos") baseQuery = baseQuery.eq("active", status === "ativos");
+
   const [{ data: bases }, { data: locations }, { data: balances }, { data: vehicles }] = await Promise.all([
-    supabase.from("bases").select("*").eq("active", true),
+    baseQuery,
     supabase.from("stock_locations").select("*").eq("kind", "base"),
     supabase.from("stock_balances").select("*"),
     supabase.from("vehicles").select("id, base_id").eq("active", true),
@@ -58,10 +63,13 @@ export async function fetchBaseStockSummaries(): Promise<BaseStockSummary[]> {
   });
 }
 
-export async function fetchVehicleStockSummaries(): Promise<VehicleStockSummary[]> {
+export async function fetchVehicleStockSummaries(status: StatusFilter = "ativos"): Promise<VehicleStockSummary[]> {
+  let vehicleQuery = supabase.from("vehicles").select("*").order("plate");
+  if (status !== "todos") vehicleQuery = vehicleQuery.eq("active", status === "ativos");
+
   const [{ data: vehicles }, { data: locations }, { data: balances }, { data: journeys }, { data: employees }] =
     await Promise.all([
-      supabase.from("vehicles").select("*").eq("active", true),
+      vehicleQuery,
       supabase.from("stock_locations").select("*").eq("kind", "veiculo"),
       supabase.from("stock_balances").select("*"),
       supabase.from("journeys").select("*").in("status", ["aberta", "em_retorno"]),

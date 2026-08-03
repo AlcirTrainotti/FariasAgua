@@ -2,9 +2,11 @@ import { useEffect, useState, useCallback } from "react";
 import { Plus, Info, Pencil, X, KeyRound } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import StatusFilter from "@/components/ui/StatusFilter";
 import { supabase } from "@/lib/supabase";
 import { createUserWithLogin } from "@/lib/users";
 import { roleLabels, roleTone } from "@/lib/roles";
+import type { StatusFilter as StatusFilterValue } from "@/lib/stock";
 import type { Employee, UserRole, Base } from "@/types/database";
 
 const roles: UserRole[] = [
@@ -36,10 +38,14 @@ export default function Usuarios() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ativos");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (status: StatusFilterValue) => {
+    let empQuery = supabase.from("employees").select("*").order("name");
+    if (status !== "todos") empQuery = empQuery.eq("active", status === "ativos");
+
     const [{ data: e }, { data: b }] = await Promise.all([
-      supabase.from("employees").select("*").eq("active", true).order("name"),
+      empQuery,
       supabase.from("bases").select("*").eq("active", true).order("name"),
     ]);
     setEmployees((e as Employee[]) ?? []);
@@ -47,8 +53,8 @@ export default function Usuarios() {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    load(statusFilter);
+  }, [load, statusFilter]);
 
   async function handleAdd() {
     if (!form.name || !form.cpf || !form.password) return;
@@ -68,7 +74,7 @@ export default function Usuarios() {
         `Usuário criado. Login: CPF ${form.cpf} · Senha temporária: ${form.password} — repasse com segurança e peça pra trocar no primeiro acesso.`
       );
       setForm({ name: "", cpf: "", phone: "", role: "entregador", baseId: "", password: randomPassword() });
-      load();
+      load(statusFilter);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -147,7 +153,10 @@ export default function Usuarios() {
       </Card>
 
       <Card>
-        <CardHeader title="Todos os usuários" />
+        <div className="flex items-center justify-between gap-3 mb-1">
+          <CardHeader title="Todos os usuários" />
+          <StatusFilter value={statusFilter} onChange={setStatusFilter} />
+        </div>
         <div className="overflow-x-auto -mx-1">
           <table className="table-clean min-w-[560px] sm:min-w-0">
             <thead>
@@ -156,6 +165,7 @@ export default function Usuarios() {
                 <th>CPF</th>
                 <th>Perfil</th>
                 <th>Base</th>
+                <th>Status</th>
                 <th></th>
               </tr>
             </thead>
@@ -169,6 +179,9 @@ export default function Usuarios() {
                   </td>
                   <td className="text-slate-500">{bases.find((b) => b.id === u.base_id)?.name ?? "—"}</td>
                   <td>
+                    <Badge tone={u.active ? "success" : "neutral"}>{u.active ? "Ativo" : "Inativo"}</Badge>
+                  </td>
+                  <td>
                     <button className="btn-ghost px-2.5" onClick={() => setEditing(u)} aria-label="Editar">
                       <Pencil size={14} />
                     </button>
@@ -177,8 +190,8 @@ export default function Usuarios() {
               ))}
               {employees.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="text-center text-slate-400 py-6">
-                    Nenhum usuário cadastrado ainda.
+                  <td colSpan={6} className="text-center text-slate-400 py-6">
+                    Nenhum usuário encontrado para este filtro.
                   </td>
                 </tr>
               )}
@@ -194,7 +207,7 @@ export default function Usuarios() {
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            load();
+            load(statusFilter);
           }}
         />
       )}
