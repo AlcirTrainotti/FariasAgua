@@ -369,13 +369,14 @@ function SaleForm({
   onCancel: () => void;
 }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [containerTypes, setContainerTypes] = useState<ContainerType[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [walkInName, setWalkInName] = useState("");
   const [address, setAddress] = useState("");
-  const [rows, setRows] = useState<{ productId: string; quantity: string; unitPrice: string; containersCollected: string }[]>([
-    { productId: "", quantity: "", unitPrice: "", containersCollected: "0" },
-  ]);
+  const [rows, setRows] = useState<
+    { productId: string; quantity: string; unitPrice: string; containerTypeId: string; containersCollected: string }[]
+  >([{ productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
   const [method, setMethod] = useState<PaymentInput["method"]>("dinheiro");
   const [amount, setAmount] = useState("");
   const [amountExpected, setAmountExpected] = useState("");
@@ -386,16 +387,31 @@ function SaleForm({
   useEffect(() => {
     supabase.from("products").select("*").eq("active", true).then(({ data }) => setProducts((data as Product[]) ?? []));
     supabase.from("customers").select("*").eq("active", true).then(({ data }) => setCustomers((data as Customer[]) ?? []));
+    supabase
+      .from("container_types")
+      .select("*")
+      .eq("active", true)
+      .order("name")
+      .then(({ data }) => setContainerTypes((data as ContainerType[]) ?? []));
   }, []);
 
   function addRow() {
-    setRows([...rows, { productId: "", quantity: "", unitPrice: "", containersCollected: "0" }]);
+    setRows([...rows, { productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
   }
   function removeRow(i: number) {
     setRows(rows.filter((_, idx) => idx !== i));
   }
   function updateRow(i: number, patch: Partial<(typeof rows)[number]>) {
     setRows(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  }
+  /** Ao escolher o produto, sugere automaticamente o casco que ele exige — o
+   * entregador pode trocar depois se recolher um casco diferente do cliente. */
+  function handleProductChange(i: number, productId: string) {
+    const product = products.find((p) => p.id === productId);
+    updateRow(i, {
+      productId,
+      containerTypeId: product?.requires_container && product.container_type_id ? product.container_type_id : rows[i].containerTypeId,
+    });
   }
 
   async function handleSubmit() {
@@ -405,9 +421,14 @@ function SaleForm({
       setError("Adicione ao menos um item.");
       return;
     }
+    if (validRows.some((r) => Number(r.containersCollected || 0) > 0 && !r.containerTypeId)) {
+      setError("Selecione o tipo do casco recolhido (útil ou não útil) para lançar corretamente no estoque.");
+      return;
+    }
     const items: JourneyItemInput[] = validRows.map((r) => ({
       product_id: r.productId,
       quantity: Number(r.quantity),
+      container_type_id: r.containersCollected && Number(r.containersCollected) > 0 ? r.containerTypeId || null : null,
       containers_collected: Number(r.containersCollected || 0),
     }));
     const payment: PaymentInput = {
@@ -426,6 +447,7 @@ function SaleForm({
           product_id: r.productId,
           quantity: Number(r.quantity),
           unit_price: Number(r.unitPrice || 0),
+          container_type_id: r.containersCollected && Number(r.containersCollected) > 0 ? r.containerTypeId || null : null,
           containers_collected: Number(r.containersCollected || 0),
         }));
         await journeyApi.registerSpotSale(journeyId, customerId || null, walkInName || null, address, saleItems, payment);
@@ -473,7 +495,7 @@ function SaleForm({
               <select
                 className="input flex-1 min-w-[160px]"
                 value={r.productId}
-                onChange={(e) => updateRow(i, { productId: e.target.value })}
+                onChange={(e) => handleProductChange(i, e.target.value)}
               >
                 <option value="">Produto…</option>
                 {products.map((p) => (
@@ -499,12 +521,26 @@ function SaleForm({
                 />
               )}
               <input
-                className="input w-28"
+                className="input w-32"
                 type="number"
                 placeholder="Cascos recolhidos"
                 value={r.containersCollected}
                 onChange={(e) => updateRow(i, { containersCollected: e.target.value })}
               />
+              <select
+                className="input w-40"
+                value={r.containerTypeId}
+                onChange={(e) => updateRow(i, { containerTypeId: e.target.value })}
+                disabled={!r.containersCollected || Number(r.containersCollected) <= 0}
+              >
+                <option value="">Tipo do casco…</option>
+                {containerTypes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.classification === "nao_util" ? " (não útil)" : ""}
+                  </option>
+                ))}
+              </select>
               <button type="button" className="btn-ghost px-2.5" onClick={() => removeRow(i)} aria-label="Remover item">
                 <Trash2 size={15} />
               </button>
