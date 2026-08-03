@@ -12,6 +12,7 @@ import {
   Smartphone,
   X,
   Route as RouteIcon,
+  CircleDot,
 } from "lucide-react";
 import { logout } from "../lib/auth";
 import type { UserRole } from "../types/database";
@@ -35,6 +36,7 @@ const items: {
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, allow: [...backOffice, "entregador"] },
   { to: "/jornada", label: "Jornada", icon: RouteIcon, allow: ["entregador", "administrador", "gestor_operacional"] },
   { to: "/produtos", label: "Produtos", icon: Package, allow: backOffice },
+  { to: "/cascos", label: "Tipos de casco", icon: CircleDot, allow: backOffice },
   { to: "/estoque", label: "Estoque", icon: Boxes, allow: backOffice },
   { to: "/compras", label: "Compras", icon: ShoppingCart, allow: backOffice },
   { to: "/parceiros", label: "Parceiros de negócio", icon: Handshake, allow: backOffice },

@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import MobilePreview from "./pages/MobilePreview";
 import Dashboard from "./pages/Dashboard";
 import Produtos from "./pages/Produtos";
+import Cascos from "./pages/Cascos";
 import Estoque from "./pages/Estoque";
 import Compras from "./pages/Compras";
 import Parceiros from "./pages/Parceiros";
@@ -22,6 +23,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/produtos" element={<Produtos />} />
+          <Route path="/cascos" element={<Cascos />} />
           <Route path="/estoque" element={<Estoque />} />
           <Route path="/compras" element={<Compras />} />
           <Route path="/parceiros" element={<Parceiros />} />
