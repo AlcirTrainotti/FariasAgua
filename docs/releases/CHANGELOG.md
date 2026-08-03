@@ -41,6 +41,18 @@ Formato baseado em Keep a Changelog e versões em SemVer.
   - Parceiros: título "Parceiros de negócio" (era "Parceiros (BP)"), edição e
     desativação (soft-delete, RN-025 — histórico nunca é apagado) de fornecedores
     e clientes.
+- **Ajustes de usabilidade, parte 2 (2026-08-03):**
+  - Filtro "Ativos / Inativos / Todos" nas listagens de Usuários e de Filiais/Frota
+    (filiais e veículos em seções separadas) — mesmo padrão de soft-delete (RN-025),
+    nunca é possível apagar, só inativar.
+  - Edição de filial e de veículo existentes (antes só era possível cadastrar
+    novos) na tela de Frota, incluindo o campo "ativo/inativo".
+  - Campo de endereço em fornecedores e clientes (`0014_partner_addresses.sql`),
+    editável junto com nome/documento/telefone na tela de Parceiros.
+  - Edição de produto (nome, unidade, volume, casco) e possibilidade de
+    adicionar ou trocar a foto a qualquer momento; alteração de preço no mesmo
+    formulário gera novo registro de vigência em vez de sobrescrever o
+    histórico (RN-024).
 
 ### Known gaps (fora desta versão)
 
