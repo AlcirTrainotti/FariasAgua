@@ -39,6 +39,7 @@ export interface Employee {
   phone: string | null;
   role: UserRole;
   base_id: string | null;
+  photo_url: string | null;
   active: boolean;
 }
 
@@ -67,6 +68,7 @@ export interface Product {
   volume_l: number | null;
   requires_container: boolean;
   container_type_id: string | null;
+  photo_url: string | null;
   active: boolean;
   current_price?: number;
 }

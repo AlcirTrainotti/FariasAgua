@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X, ImagePlus, Droplets } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { supabase } from "@/lib/supabase";
 import { fetchContainerTypes } from "@/lib/stock";
+import { uploadPublicFile, fileExtension } from "@/lib/storage";
 import type { Product, ContainerType } from "@/types/database";
 
 export default function Produtos() {
@@ -48,15 +49,24 @@ export default function Produtos() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {products.map((p) => (
-          <Card key={p.id}>
-            <div className="font-semibold text-[13.5px] text-ink">{p.name}</div>
-            <div className="text-[11.5px] text-slate-500 mt-1">
-              {p.volume_l ? `${p.volume_l} L · ` : ""}
-              {p.unit}
-              {p.requires_container ? " · exige casco" : ""}
+          <Card key={p.id} className="p-0 overflow-hidden">
+            <div className="h-32 bg-navy-light overflow-hidden flex items-center justify-center">
+              {p.photo_url ? (
+                <img src={p.photo_url} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
+              ) : (
+                <Droplets size={28} className="text-navy/30" />
+              )}
             </div>
-            <div className="font-display font-bold text-brand-greenDark text-[15px] mt-2.5">
-              {p.current_price != null ? `R$ ${p.current_price.toFixed(2)}` : "Sem preço vigente"}
+            <div className="p-4">
+              <div className="font-semibold text-[13.5px] text-ink">{p.name}</div>
+              <div className="text-[11.5px] text-slate-500 mt-1">
+                {p.volume_l ? `${p.volume_l} L · ` : ""}
+                {p.unit}
+                {p.requires_container ? " · exige casco" : ""}
+              </div>
+              <div className="font-display font-bold text-brand-greenDark text-[15px] mt-2.5">
+                {p.current_price != null ? `R$ ${p.current_price.toFixed(2)}` : "Sem preço vigente"}
+              </div>
             </div>
           </Card>
         ))}
@@ -107,12 +117,32 @@ function NewProductModal({
   const [requiresContainer, setRequiresContainer] = useState(false);
   const [containerTypeId, setContainerTypeId] = useState("");
   const [price, setPrice] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  function handlePhotoChange(file: File | null) {
+    setPhotoFile(file);
+    setPhotoPreview(file ? URL.createObjectURL(file) : null);
+  }
 
   async function handleSubmit() {
     if (!name || !price) return;
     setSubmitting(true);
     setError(null);
+
+    let photoUrl: string | null = null;
+    if (photoFile) {
+      try {
+        const path = `${crypto.randomUUID()}.${fileExtension(photoFile)}`;
+        photoUrl = await uploadPublicFile("products", path, photoFile);
+      } catch (e) {
+        setError(`Falha ao enviar a foto: ${(e as Error).message}`);
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const { data: product, error: insertError } = await supabase
       .from("products")
       .insert({
@@ -121,6 +151,7 @@ function NewProductModal({
         volume_l: volume ? Number(volume) : null,
         requires_container: requiresContainer,
         container_type_id: requiresContainer && containerTypeId ? containerTypeId : null,
+        photo_url: photoUrl,
       })
       .select()
       .single();
@@ -155,6 +186,26 @@ function NewProductModal({
           </button>
         </div>
         <p className="text-xs text-slate-500 mb-5">Cadastre o produto e o preço de venda vigente.</p>
+
+        <div className="mb-4">
+          <label className="label">Foto do produto</label>
+          <label className="border-2 border-dashed border-slate-200 rounded-xl h-32 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs cursor-pointer hover:border-navy/30 overflow-hidden">
+            {photoPreview ? (
+              <img src={photoPreview} alt="Pré-visualização" className="h-full w-full object-cover" />
+            ) : (
+              <>
+                <ImagePlus size={22} />
+                Clique para enviar uma foto
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => handlePhotoChange(e.target.files?.[0] ?? null)}
+            />
+          </label>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
           <div className="sm:col-span-2">
