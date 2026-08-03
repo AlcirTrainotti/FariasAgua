@@ -8,7 +8,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 1. Crie o projeto no [Supabase Dashboard](https://supabase.com/dashboard) com o
    nome correspondente ao ambiente (`docs/governance/environment-strategy.md`).
 2. Abra **SQL Editor** no projeto e rode cada arquivo de `migrations/`, em
-   ordem numérica (`0001_...` até `0012_...`), colando o conteúdo e executando.
+   ordem numérica (`0001_...` até `0014_...`), colando o conteúdo e executando.
    Alternativa: instale a [Supabase CLI](https://supabase.com/docs/guides/cli),
    rode `supabase link --project-ref <ref>` e depois `supabase db push`.
 3. Copie a URL e a `anon key` do projeto (Project Settings → API) para
@@ -59,6 +59,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 | `0011_auth_functions.sql` | Login por CPF (ver ADR-002) |
 | `0012_operational_rpc.sql` | Comandos transacionais do fluxo crítico (UC-001 a UC-007) |
 | `0013_photos_and_storage.sql` | Foto de produto/perfil, buckets de storage, `update_own_profile()` |
+| `0014_partner_addresses.sql` | Coluna `address` em `suppliers` e `customers` |
 
 ## Edge Functions
 

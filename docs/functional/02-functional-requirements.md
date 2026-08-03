@@ -14,7 +14,7 @@
 
 - `RF-PRD-001`: manter produtos, unidade, volume, preço e exigência de casco.
 - `RF-CLI-001`: manter clientes, múltiplos endereços e histórico de pedidos.
-- `RF-FOR-001`: manter fornecedores, produtos fornecidos e condições.
+- `RF-FOR-001`: manter fornecedores, endereço, produtos fornecidos e condições.
 - `RF-VEI-001`: manter veículos, capacidade, base, situação e quilometragem.
 
 ## Estoque e suprimentos

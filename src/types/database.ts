@@ -78,6 +78,7 @@ export interface Customer {
   name: string;
   document: string | null;
   phone: string | null;
+  address: string | null;
   active: boolean;
 }
 
@@ -86,6 +87,7 @@ export interface Supplier {
   name: string;
   document: string | null;
   phone: string | null;
+  address: string | null;
   active: boolean;
 }
 
