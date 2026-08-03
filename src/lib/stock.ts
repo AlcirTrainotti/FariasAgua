@@ -1,0 +1,115 @@
+import { supabase } from "./supabase";
+import type { Base, Vehicle, Product, ContainerType, StockMovement } from "../types/database";
+
+export interface BaseStockSummary {
+  base: Base;
+  locationId: string | null;
+  cheios: number;
+  vazios: number;
+  vehicleCount: number;
+}
+
+export interface VehicleStockSummary {
+  vehicle: Vehicle;
+  locationId: string | null;
+  emTransito: number;
+  driverName: string | null;
+  journeyStatus: string | null;
+}
+
+export interface MovementRow {
+  id: string;
+  created_at: string;
+  movement_type: StockMovement["movement_type"];
+  quantity: number;
+  productName: string | null;
+  containerName: string | null;
+  originName: string | null;
+  destinationName: string | null;
+}
+
+async function nameLookups() {
+  const [{ data: products }, { data: containers }, { data: locations }] = await Promise.all([
+    supabase.from("products").select("id, name"),
+    supabase.from("container_types").select("id, name"),
+    supabase.from("stock_locations").select("id, name"),
+  ]);
+  const productMap = new Map((products ?? []).map((p) => [p.id, p.name]));
+  const containerMap = new Map((containers ?? []).map((c) => [c.id, c.name]));
+  const locationMap = new Map((locations ?? []).map((l) => [l.id, l.name]));
+  return { productMap, containerMap, locationMap };
+}
+
+export async function fetchBaseStockSummaries(): Promise<BaseStockSummary[]> {
+  const [{ data: bases }, { data: locations }, { data: balances }, { data: vehicles }] = await Promise.all([
+    supabase.from("bases").select("*").eq("active", true),
+    supabase.from("stock_locations").select("*").eq("kind", "base"),
+    supabase.from("stock_balances").select("*"),
+    supabase.from("vehicles").select("id, base_id").eq("active", true),
+  ]);
+
+  return ((bases as Base[]) ?? []).map((base) => {
+    const loc = (locations ?? []).find((l) => l.base_id === base.id);
+    const rows = loc ? (balances ?? []).filter((b) => b.location_id === loc.id) : [];
+    const cheios = rows.filter((b) => b.product_id && !b.container_type_id).reduce((s, b) => s + Number(b.balance), 0);
+    const vazios = rows.filter((b) => b.container_type_id).reduce((s, b) => s + Number(b.balance), 0);
+    const vehicleCount = (vehicles ?? []).filter((v) => v.base_id === base.id).length;
+    return { base, locationId: loc?.id ?? null, cheios, vazios, vehicleCount };
+  });
+}
+
+export async function fetchVehicleStockSummaries(): Promise<VehicleStockSummary[]> {
+  const [{ data: vehicles }, { data: locations }, { data: balances }, { data: journeys }, { data: employees }] =
+    await Promise.all([
+      supabase.from("vehicles").select("*").eq("active", true),
+      supabase.from("stock_locations").select("*").eq("kind", "veiculo"),
+      supabase.from("stock_balances").select("*"),
+      supabase.from("journeys").select("*").in("status", ["aberta", "em_retorno"]),
+      supabase.from("employees").select("id, name"),
+    ]);
+
+  return ((vehicles as Vehicle[]) ?? []).map((vehicle) => {
+    const loc = (locations ?? []).find((l) => l.vehicle_id === vehicle.id);
+    const rows = loc ? (balances ?? []).filter((b) => b.location_id === loc.id) : [];
+    const emTransito = rows.reduce((s, b) => s + Number(b.balance), 0);
+    const journey = (journeys ?? []).find((j) => j.vehicle_id === vehicle.id);
+    const driver = journey ? (employees ?? []).find((e) => e.id === journey.driver_employee_id) : null;
+    return {
+      vehicle,
+      locationId: loc?.id ?? null,
+      emTransito,
+      driverName: driver?.name ?? null,
+      journeyStatus: journey?.status ?? null,
+    };
+  });
+}
+
+export async function fetchRecentMovements(limit = 30): Promise<MovementRow[]> {
+  const { data: movements } = await supabase
+    .from("stock_movements")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  const { productMap, containerMap, locationMap } = await nameLookups();
+
+  return ((movements as StockMovement[]) ?? []).map((m) => ({
+    id: m.id,
+    created_at: m.created_at,
+    movement_type: m.movement_type,
+    quantity: Number(m.quantity),
+    productName: m.product_id ? productMap.get(m.product_id) ?? null : null,
+    containerName: m.container_type_id ? containerMap.get(m.container_type_id) ?? null : null,
+    originName: m.origin_location_id ? locationMap.get(m.origin_location_id) ?? null : null,
+    destinationName: m.destination_location_id ? locationMap.get(m.destination_location_id) ?? null : null,
+  }));
+}
+
+export async function fetchProducts(): Promise<Product[]> {
+  const { data } = await supabase.from("products").select("*").eq("active", true).order("name");
+  return (data as Product[]) ?? [];
+}
+
+export async function fetchContainerTypes(): Promise<ContainerType[]> {
+  const { data } = await supabase.from("container_types").select("*").eq("active", true).order("name");
+  return (data as ContainerType[]) ?? [];
+}

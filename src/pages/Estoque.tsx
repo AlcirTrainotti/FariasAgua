@@ -1,94 +1,126 @@
-import { useState } from "react";
-import { Layers, PackageCheck, PackageX, ArrowRightLeft, AlertTriangle, Plus } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import { PackageCheck, PackageX, ArrowRightLeft, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
-import { estoqueMovimentos } from "@/data/mock";
+import {
+  fetchBaseStockSummaries,
+  fetchRecentMovements,
+  type BaseStockSummary,
+  type MovementRow,
+} from "@/lib/stock";
 
-const tabs = ["Entradas", "Saídas", "Transferências (Base ↔ Carro)"];
-
-const statusTone: Record<string, "success" | "danger" | "warning"> = {
-  Confirmado: "success",
-  Carregado: "success",
-  Descarregado: "success",
-  "Não devolvido": "danger",
+const tipoTone: Record<MovementRow["movement_type"], "success" | "danger" | "info" | "warning" | "neutral"> = {
+  entrada: "success",
+  saida: "warning",
+  transferencia: "info",
+  ajuste: "neutral",
+  estorno: "danger",
 };
 
-const tipoTone: Record<string, "success" | "danger" | "info" | "warning"> = {
-  Entrada: "success",
-  Transferência: "info",
-  Pendência: "warning",
+const tipoLabel: Record<MovementRow["movement_type"], string> = {
+  entrada: "Entrada",
+  saida: "Saída",
+  transferencia: "Transferência",
+  ajuste: "Ajuste",
+  estorno: "Estorno",
 };
 
 export default function Estoque() {
-  const [tab, setTab] = useState(0);
+  const [bases, setBases] = useState<BaseStockSummary[]>([]);
+  const [movements, setMovements] = useState<MovementRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [b, m] = await Promise.all([fetchBaseStockSummaries(), fetchRecentMovements(40)]);
+    setBases(b);
+    setMovements(m);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const totalCheios = bases.reduce((s, b) => s + b.cheios, 0);
+  const totalVazios = bases.reduce((s, b) => s + b.vazios, 0);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-[15px] font-display font-semibold text-navy-dark">Gestão de estoque</h2>
-        <p className="text-xs text-slate-500 mt-0.5">Controle de entradas, saídas e transferências entre base e carros.</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[15px] font-display font-semibold text-navy-dark">Gestão de estoque</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Saldos derivados das movimentações confirmadas — nunca editados diretamente (RN-007).
+          </p>
+        </div>
+        <button className="btn-secondary" onClick={load} disabled={loading}>
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Atualizar
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <SummaryCard icon={PackageCheck} label="Base Joinville — cheios" value="1.240" />
-        <SummaryCard icon={PackageX} label="Base Joinville — vazios (cascos)" value="318" />
-        <SummaryCard icon={ArrowRightLeft} label="Em trânsito (5 carros)" value="212" />
-        <SummaryCard icon={AlertTriangle} label="Cascos não devolvidos" value="14" alert />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <SummaryCard icon={PackageCheck} label="Produtos cheios (todas as bases)" value={totalCheios} />
+        <SummaryCard icon={PackageX} label="Cascos vazios (todas as bases)" value={totalVazios} />
+        <SummaryCard icon={ArrowRightLeft} label="Bases ativas" value={bases.length} />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {bases.map((b) => (
+          <Card key={b.base.id}>
+            <h3 className="text-[14px] font-semibold text-navy-dark mb-3">{b.base.name}</h3>
+            <dl className="text-[12.5px] divide-y divide-slate-50">
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-500">Cheios</span>
+                <span className="font-semibold">{b.cheios}</span>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-500">Vazios (cascos)</span>
+                <span className="font-semibold">{b.vazios}</span>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-500">Veículos vinculados</span>
+                <span className="font-semibold">{b.vehicleCount}</span>
+              </div>
+            </dl>
+          </Card>
+        ))}
       </div>
 
       <Card>
-        <div className="flex items-center gap-1 border-b border-slate-100 mb-4 overflow-x-auto whitespace-nowrap">
-          {tabs.map((t, i) => (
-            <button
-              key={t}
-              onClick={() => setTab(i)}
-              className={`px-4 py-2.5 text-[13px] font-semibold border-b-2 -mb-px transition-colors shrink-0 ${
-                tab === i ? "border-brand-yellow text-navy-dark" : "border-transparent text-slate-400 hover:text-slate-600"
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-[14px] font-semibold text-navy-dark">Movimentações recentes</h3>
         </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
-          <span className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Layers size={13} /> Filial: Base Joinville
-          </span>
-          <button className="btn-secondary self-start sm:self-auto">
-            <Plus size={15} /> Novo lançamento
-          </button>
-        </div>
-
         <div className="overflow-x-auto -mx-1">
           <table className="table-clean min-w-[680px] sm:min-w-0">
             <thead>
               <tr>
                 <th>Data</th>
                 <th>Tipo</th>
-                <th>Produto</th>
+                <th>Item</th>
                 <th>Qtd.</th>
                 <th>Origem</th>
                 <th>Destino</th>
-                <th>Responsável</th>
-                <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {estoqueMovimentos.map((m, i) => (
-                <tr key={i}>
-                  <td className="text-slate-500">{m.data}</td>
-                  <td>
-                    <Badge tone={tipoTone[m.tipo] ?? "neutral"}>{m.tipo}</Badge>
+              {movements.length === 0 && !loading && (
+                <tr>
+                  <td colSpan={6} className="text-center text-slate-400 py-6">
+                    Nenhuma movimentação registrada ainda.
                   </td>
-                  <td className="font-medium">{m.produto}</td>
-                  <td>{m.qtd}</td>
-                  <td className="text-slate-500">{m.origem}</td>
-                  <td className="text-slate-500">{m.destino}</td>
-                  <td>{m.resp}</td>
+                </tr>
+              )}
+              {movements.map((m) => (
+                <tr key={m.id}>
+                  <td className="text-slate-500">{new Date(m.created_at).toLocaleString("pt-BR")}</td>
                   <td>
-                    <Badge tone={statusTone[m.status] ?? "neutral"}>{m.status}</Badge>
+                    <Badge tone={tipoTone[m.movement_type]}>{tipoLabel[m.movement_type]}</Badge>
                   </td>
+                  <td className="font-medium">{m.productName ?? m.containerName ?? "—"}</td>
+                  <td>{m.quantity}</td>
+                  <td className="text-slate-500">{m.originName ?? "—"}</td>
+                  <td className="text-slate-500">{m.destinationName ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -99,24 +131,14 @@ export default function Estoque() {
   );
 }
 
-function SummaryCard({
-  icon: Icon,
-  label,
-  value,
-  alert,
-}: {
-  icon: typeof PackageCheck;
-  label: string;
-  value: string;
-  alert?: boolean;
-}) {
+function SummaryCard({ icon: Icon, label, value }: { icon: typeof PackageCheck; label: string; value: number }) {
   return (
-    <div className={`card p-5 ${alert ? "border-amber-200 bg-amber-50/40" : ""}`}>
-      <span className={`flex h-8 w-8 items-center justify-center rounded-lg mb-3 ${alert ? "bg-amber-100 text-amber-700" : "bg-navy-light text-navy"}`}>
+    <div className="card p-5">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg mb-3 bg-navy-light text-navy">
         <Icon size={16} strokeWidth={2.2} />
       </span>
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`font-display text-xl font-bold mt-1 ${alert ? "text-amber-700" : "text-navy-dark"}`}>{value}</div>
+      <div className="font-display text-xl font-bold mt-1 text-navy-dark">{value}</div>
     </div>
   );
 }
