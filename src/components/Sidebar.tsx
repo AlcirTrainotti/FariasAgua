@@ -37,7 +37,7 @@ const items: {
   { to: "/produtos", label: "Produtos", icon: Package, allow: backOffice },
   { to: "/estoque", label: "Estoque", icon: Boxes, allow: backOffice },
   { to: "/compras", label: "Compras", icon: ShoppingCart, allow: backOffice },
-  { to: "/parceiros", label: "Parceiros (BP)", icon: Handshake, allow: backOffice },
+  { to: "/parceiros", label: "Parceiros de negócio", icon: Handshake, allow: backOffice },
   { to: "/vendas", label: "Vendas", icon: Droplets, allow: backOffice },
   { to: "/frota", label: "Filiais & Frota", icon: Truck, allow: backOffice },
   { to: "/usuarios", label: "Usuários", icon: Users, allow: ["administrador", "gestor_operacional"] },
