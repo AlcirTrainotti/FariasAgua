@@ -13,13 +13,34 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
    rode `supabase link --project-ref <ref>` e depois `supabase db push`.
 3. Copie a URL e a `anon key` do projeto (Project Settings → API) para
    `.env.local` na raiz do repositório (ver `.env.example`).
-4. Crie ao menos um usuário de teste: insira uma linha em `bases`/`employees`
-   (pela UI, depois de logado como algum usuário, ou direto no SQL Editor para
-   o primeiro admin) e crie a conta correspondente em **Authentication → Add
-   user**, usando o e-mail sintético `{cpf}@cpf.farias-agua.internal`
-   (ver ADR-002) e uma senha temporária. Depois insira a linha em
-   `user_profiles` vinculando `id` (uid gerado pelo Supabase Auth) ao
-   `employee_id` e ao `cpf`.
+4. Crie o primeiro usuário (administrador) manualmente — é o único que precisa
+   disso, os próximos são criados pela própria tela de Usuários (ver passo 5):
+   crie a conta em **Authentication → Add user**, e-mail
+   `{cpf}@cpf.farias-agua.internal` (ver ADR-002), senha temporária, com
+   **Auto Confirm User** marcado. Depois, no SQL Editor:
+
+   ```sql
+   with new_employee as (
+     insert into employees (name, cpf, role, active)
+     values ('Nome Completo', '00000000000', 'administrador', true)
+     returning id
+   )
+   insert into user_profiles (id, employee_id, cpf, role, active)
+   select '<uuid-do-usuario-criado-no-auth>'::uuid, id, '00000000000', 'administrador', true
+   from new_employee;
+   ```
+
+5. Faça deploy da Edge Function `create-user` (precisa da
+   [Supabase CLI](https://supabase.com/docs/guides/cli)):
+
+   ```bash
+   supabase link --project-ref <ref-do-projeto>
+   supabase functions deploy create-user
+   ```
+
+   A partir daí, a tela de Usuários cria login + funcionário + perfil numa
+   única ação (só administrador/gestor pode chamar — a função verifica o
+   papel de quem chama antes de usar a service role).
 
 ## Ordem e conteúdo dos arquivos
 
@@ -37,6 +58,13 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 | `0010_seed_reference_data.sql` | Tipos de casco e parâmetros mínimos (idempotente) |
 | `0011_auth_functions.sql` | Login por CPF (ver ADR-002) |
 | `0012_operational_rpc.sql` | Comandos transacionais do fluxo crítico (UC-001 a UC-007) |
+| `0013_photos_and_storage.sql` | Foto de produto/perfil, buckets de storage, `update_own_profile()` |
+
+## Edge Functions
+
+| Função | Finalidade |
+|---|---|
+| `create-user` | Cria login (Auth) + `employees` + `user_profiles` numa chamada, chamada pela tela de Usuários. Exige service role (roda no servidor, nunca no navegador) — deploy manual, ver passo 5 acima. |
 
 ## Nota sobre RLS
 

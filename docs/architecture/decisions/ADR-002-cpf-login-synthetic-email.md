@@ -32,15 +32,18 @@ deploy.
 
 ## Consequências
 
-- Criar um novo usuário com login exige duas etapas: (1) inserir a linha em
-  `employees`/`user_profiles` (feito pela tela de Usuários), e (2) criar a
-  conta em `auth.users` com esse e-mail sintético — hoje um passo manual no
-  painel do Supabase (Authentication → Add user), até existir uma Edge
-  Function administrativa. Documentado como gap conhecido no
-  `docs/releases/CHANGELOG.md`.
+- **Atualização 2026-08-03:** a criação de login deixou de ser manual. A Edge
+  Function `create-user` (`supabase/functions/create-user/`) usa a service
+  role no servidor para criar `auth.users` + `employees` + `user_profiles`
+  numa chamada só, acionada pela tela de Usuários. Só quem já é
+  administrador/gestor pode chamar (a função confere o papel de quem chama
+  antes de usar a service role). O primeiro admin de cada ambiente ainda
+  precisa ser criado manualmente (não existe ninguém pra autorizar o
+  primeiro) — passo a passo em `supabase/README.md`.
 - O e-mail sintético nunca deve ser usado para envio de e-mail (recuperação de
-  senha por e-mail não funciona nesse formato). Recuperação de senha, se
-  necessária, precisa de fluxo próprio (ex.: reset feito por um administrador).
+  senha por e-mail não funciona nesse formato). Recuperação de senha
+  self-service não existe ainda — hoje é sempre um admin trocando a senha por
+  outro admin (ou o próprio usuário logado trocando a sua, em "Meu perfil").
 - Trocar de CPF exige recriar o vínculo de auth (mudar e-mail no
   `auth.users` e em `user_profiles.cpf` na mesma operação) — não é uma
   operação self-service ainda.

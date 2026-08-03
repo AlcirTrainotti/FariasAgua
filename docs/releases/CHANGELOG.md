@@ -25,6 +25,22 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     gestor/administrador (acompanhamento e aprovação de fechamento).
   - Estoque, Frota, Produtos, Parceiros, Usuários e Compras ligados ao Supabase com
     CRUD básico funcional (substituindo os dados mockados do protótipo inicial).
+- **Ajustes de usabilidade pós-validação em `farias-agua-dev` (2026-08-03):**
+  - Foto de produto (upload) e foto de perfil do usuário, com buckets de storage
+    dedicados (`0013_photos_and_storage.sql`).
+  - Cadastro de filial e de veículo pela tela de Frota (antes só existiam via SQL
+    direto — sem isso, Compras também ficava travado por falta de base cadastrada).
+  - Edição de funcionário (nome, telefone, papel, base, ativo/inativo) na tela de
+    Usuários, mantendo `user_profiles` sincronizado.
+  - Criação de login totalmente automática: Edge Function `create-user` cria
+    `auth.users` + `employees` + `user_profiles` numa chamada só, sem passo manual
+    no painel do Supabase (ver ADR-002, atualizado). Só administrador/gestor pode
+    acionar.
+  - Menu "Meu perfil" no canto superior direito: foto, telefone e troca de senha
+    self-service.
+  - Parceiros: título "Parceiros de negócio" (era "Parceiros (BP)"), edição e
+    desativação (soft-delete, RN-025 — histórico nunca é apagado) de fornecedores
+    e clientes.
 
 ### Known gaps (fora desta versão)
 
@@ -32,10 +48,10 @@ Formato baseado em Keep a Changelog e versões em SemVer.
   serão ligados ao banco numa iteração seguinte.
 - Pedidos/distribuição (UC-003) têm apenas o schema; a UI de atribuição de pedido a
   jornada ainda não foi construída — entrega e venda avulsa funcionam sem pedido prévio.
-- Criação de conta de autenticação (login) para um novo usuário ainda é manual no
-  painel do Supabase; a tela de Usuários cadastra o funcionário e o perfil, não a
-  credencial de acesso.
 - App mobile nativo do entregador não existe ainda — o fluxo de jornada roda na web,
   responsivo, reaproveitando a mesma API do Supabase.
-- Nenhuma migração foi aplicada em um projeto Supabase real: `farias-agua-dev` ainda
-  precisa ser criado e as migrações rodadas nele antes de qualquer teste ponta a ponta.
+- Recuperação de senha self-service (esqueci minha senha) não existe — hoje é sempre
+  um admin trocando a senha de outro usuário, ou o próprio usuário logado trocando a
+  sua em "Meu perfil".
+- A Edge Function `create-user` precisa de deploy manual (`supabase functions
+  deploy`) antes de funcionar em cada ambiente — ver `supabase/README.md`.
