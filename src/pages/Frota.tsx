@@ -107,8 +107,12 @@ export default function Frota() {
                 <span className="font-semibold">{f.cheios}</span>
               </div>
               <div className="flex justify-between py-1.5">
-                <span className="text-slate-500">Vazios (cascos)</span>
-                <span className="font-semibold">{f.vazios}</span>
+                <span className="text-slate-500">Vazios úteis</span>
+                <span className="font-semibold">{f.vaziosUteis}</span>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-500">Vazios não úteis</span>
+                <span className="font-semibold">{f.vaziosNaoUteis}</span>
               </div>
               <div className="flex justify-between py-1.5">
                 <span className="text-slate-500">Veículos vinculados</span>

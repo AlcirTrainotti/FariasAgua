@@ -6,6 +6,8 @@ export interface BaseStockSummary {
   locationId: string | null;
   cheios: number;
   vazios: number;
+  vaziosUteis: number;
+  vaziosNaoUteis: number;
   vehicleCount: number;
 }
 
@@ -13,8 +15,16 @@ export interface VehicleStockSummary {
   vehicle: Vehicle;
   locationId: string | null;
   emTransito: number;
+  emTransitoUteis: number;
+  emTransitoNaoUteis: number;
   driverName: string | null;
   journeyStatus: string | null;
+}
+
+/** RN-018: cascos Imperatriz e Life são classificados como não úteis no MVP. */
+async function containerClassificationMap(): Promise<Map<string, "util" | "nao_util">> {
+  const { data } = await supabase.from("container_types").select("id, classification");
+  return new Map((data ?? []).map((c) => [c.id, c.classification as "util" | "nao_util"]));
 }
 
 export interface MovementRow {
@@ -46,20 +56,28 @@ export async function fetchBaseStockSummaries(status: StatusFilter = "ativos"): 
   let baseQuery = supabase.from("bases").select("*").order("name");
   if (status !== "todos") baseQuery = baseQuery.eq("active", status === "ativos");
 
-  const [{ data: bases }, { data: locations }, { data: balances }, { data: vehicles }] = await Promise.all([
+  const [{ data: bases }, { data: locations }, { data: balances }, { data: vehicles }, classMap] = await Promise.all([
     baseQuery,
     supabase.from("stock_locations").select("*").eq("kind", "base"),
     supabase.from("stock_balances").select("*"),
     supabase.from("vehicles").select("id, base_id").eq("active", true),
+    containerClassificationMap(),
   ]);
 
   return ((bases as Base[]) ?? []).map((base) => {
     const loc = (locations ?? []).find((l) => l.base_id === base.id);
     const rows = loc ? (balances ?? []).filter((b) => b.location_id === loc.id) : [];
     const cheios = rows.filter((b) => b.product_id && !b.container_type_id).reduce((s, b) => s + Number(b.balance), 0);
-    const vazios = rows.filter((b) => b.container_type_id).reduce((s, b) => s + Number(b.balance), 0);
+    const containerRows = rows.filter((b) => b.container_type_id);
+    const vazios = containerRows.reduce((s, b) => s + Number(b.balance), 0);
+    const vaziosUteis = containerRows
+      .filter((b) => classMap.get(b.container_type_id!) === "util")
+      .reduce((s, b) => s + Number(b.balance), 0);
+    const vaziosNaoUteis = containerRows
+      .filter((b) => classMap.get(b.container_type_id!) === "nao_util")
+      .reduce((s, b) => s + Number(b.balance), 0);
     const vehicleCount = (vehicles ?? []).filter((v) => v.base_id === base.id).length;
-    return { base, locationId: loc?.id ?? null, cheios, vazios, vehicleCount };
+    return { base, locationId: loc?.id ?? null, cheios, vazios, vaziosUteis, vaziosNaoUteis, vehicleCount };
   });
 }
 
@@ -67,29 +85,46 @@ export async function fetchVehicleStockSummaries(status: StatusFilter = "ativos"
   let vehicleQuery = supabase.from("vehicles").select("*").order("plate");
   if (status !== "todos") vehicleQuery = vehicleQuery.eq("active", status === "ativos");
 
-  const [{ data: vehicles }, { data: locations }, { data: balances }, { data: journeys }, { data: employees }] =
+  const [{ data: vehicles }, { data: locations }, { data: balances }, { data: journeys }, { data: employees }, classMap] =
     await Promise.all([
       vehicleQuery,
       supabase.from("stock_locations").select("*").eq("kind", "veiculo"),
       supabase.from("stock_balances").select("*"),
       supabase.from("journeys").select("*").in("status", ["aberta", "em_retorno"]),
       supabase.from("employees").select("id, name"),
+      containerClassificationMap(),
     ]);
 
   return ((vehicles as Vehicle[]) ?? []).map((vehicle) => {
     const loc = (locations ?? []).find((l) => l.vehicle_id === vehicle.id);
     const rows = loc ? (balances ?? []).filter((b) => b.location_id === loc.id) : [];
     const emTransito = rows.reduce((s, b) => s + Number(b.balance), 0);
+    const emTransitoUteis = rows
+      .filter((b) => b.container_type_id && classMap.get(b.container_type_id) === "util")
+      .reduce((s, b) => s + Number(b.balance), 0);
+    const emTransitoNaoUteis = rows
+      .filter((b) => b.container_type_id && classMap.get(b.container_type_id) === "nao_util")
+      .reduce((s, b) => s + Number(b.balance), 0);
     const journey = (journeys ?? []).find((j) => j.vehicle_id === vehicle.id);
     const driver = journey ? (employees ?? []).find((e) => e.id === journey.driver_employee_id) : null;
     return {
       vehicle,
       locationId: loc?.id ?? null,
       emTransito,
+      emTransitoUteis,
+      emTransitoNaoUteis,
       driverName: driver?.name ?? null,
       journeyStatus: journey?.status ?? null,
     };
   });
+}
+
+/** Limite configurável (parameters.non_useful_container_alert_threshold) que dispara o
+ * alerta de acúmulo de cascos não úteis na tela de Estoque. */
+export async function fetchNonUsefulContainerAlertThreshold(): Promise<number> {
+  const { data, error } = await supabase.rpc("get_non_useful_container_alert_threshold");
+  if (error || data == null) return 60;
+  return Number(data);
 }
 
 export async function fetchRecentMovements(limit = 30): Promise<MovementRow[]> {

@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
-import { PackageCheck, PackageX, ArrowRightLeft, RefreshCw } from "lucide-react";
+import { PackageCheck, PackageX, ArrowRightLeft, RefreshCw, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import {
   fetchBaseStockSummaries,
   fetchRecentMovements,
+  fetchNonUsefulContainerAlertThreshold,
   type BaseStockSummary,
   type MovementRow,
 } from "@/lib/stock";
@@ -28,13 +29,19 @@ const tipoLabel: Record<MovementRow["movement_type"], string> = {
 export default function Estoque() {
   const [bases, setBases] = useState<BaseStockSummary[]>([]);
   const [movements, setMovements] = useState<MovementRow[]>([]);
+  const [alertThreshold, setAlertThreshold] = useState(60);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [b, m] = await Promise.all([fetchBaseStockSummaries(), fetchRecentMovements(40)]);
+    const [b, m, threshold] = await Promise.all([
+      fetchBaseStockSummaries(),
+      fetchRecentMovements(40),
+      fetchNonUsefulContainerAlertThreshold(),
+    ]);
     setBases(b);
     setMovements(m);
+    setAlertThreshold(threshold);
     setLoading(false);
   }, []);
 
@@ -44,6 +51,8 @@ export default function Estoque() {
 
   const totalCheios = bases.reduce((s, b) => s + b.cheios, 0);
   const totalVazios = bases.reduce((s, b) => s + b.vazios, 0);
+  const totalNaoUteis = bases.reduce((s, b) => s + b.vaziosNaoUteis, 0);
+  const basesEmAlerta = bases.filter((b) => b.vaziosNaoUteis >= alertThreshold);
 
   return (
     <div className="space-y-6">
@@ -59,32 +68,55 @@ export default function Estoque() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <SummaryCard icon={PackageCheck} label="Produtos cheios (todas as bases)" value={totalCheios} />
         <SummaryCard icon={PackageX} label="Cascos vazios (todas as bases)" value={totalVazios} />
+        <SummaryCard icon={PackageX} label="Cascos não úteis (Imperatriz/Life)" value={totalNaoUteis} alert={totalNaoUteis >= alertThreshold} />
         <SummaryCard icon={ArrowRightLeft} label="Bases ativas" value={bases.length} />
       </div>
 
+      {basesEmAlerta.length > 0 && (
+        <div className="flex items-start gap-2.5 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-3 text-[12.5px] text-amber-800">
+          <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+          <span>
+            <strong>Acúmulo de cascos não úteis:</strong>{" "}
+            {basesEmAlerta.map((b) => `${b.base.name} (${b.vaziosNaoUteis})`).join(", ")} — passou do limite configurado
+            de {alertThreshold} un. Imperatriz/Life não retornam ao fornecedor sozinhos; vale organizar uma coleta ou
+            revisar o cadastro do casco em "Tipos de casco".
+          </span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {bases.map((b) => (
-          <Card key={b.base.id}>
-            <h3 className="text-[14px] font-semibold text-navy-dark mb-3">{b.base.name}</h3>
-            <dl className="text-[12.5px] divide-y divide-slate-50">
-              <div className="flex justify-between py-1.5">
-                <span className="text-slate-500">Cheios</span>
-                <span className="font-semibold">{b.cheios}</span>
+        {bases.map((b) => {
+          const emAlerta = b.vaziosNaoUteis >= alertThreshold;
+          return (
+            <Card key={b.base.id} className={emAlerta ? "border-amber-300" : ""}>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h3 className="text-[14px] font-semibold text-navy-dark">{b.base.name}</h3>
+                {emAlerta && <Badge tone="warning">Não úteis acima do limite</Badge>}
               </div>
-              <div className="flex justify-between py-1.5">
-                <span className="text-slate-500">Vazios (cascos)</span>
-                <span className="font-semibold">{b.vazios}</span>
-              </div>
-              <div className="flex justify-between py-1.5">
-                <span className="text-slate-500">Veículos vinculados</span>
-                <span className="font-semibold">{b.vehicleCount}</span>
-              </div>
-            </dl>
-          </Card>
-        ))}
+              <dl className="text-[12.5px] divide-y divide-slate-50">
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Cheios</span>
+                  <span className="font-semibold">{b.cheios}</span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Vazios úteis</span>
+                  <span className="font-semibold">{b.vaziosUteis}</span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Vazios não úteis</span>
+                  <span className={`font-semibold ${emAlerta ? "text-amber-700" : ""}`}>{b.vaziosNaoUteis}</span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Veículos vinculados</span>
+                  <span className="font-semibold">{b.vehicleCount}</span>
+                </div>
+              </dl>
+            </Card>
+          );
+        })}
       </div>
 
       <Card>
@@ -131,14 +163,28 @@ export default function Estoque() {
   );
 }
 
-function SummaryCard({ icon: Icon, label, value }: { icon: typeof PackageCheck; label: string; value: number }) {
+function SummaryCard({
+  icon: Icon,
+  label,
+  value,
+  alert,
+}: {
+  icon: typeof PackageCheck;
+  label: string;
+  value: number;
+  alert?: boolean;
+}) {
   return (
-    <div className="card p-5">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg mb-3 bg-navy-light text-navy">
+    <div className={`card p-5 ${alert ? "border-amber-300 bg-amber-50/40" : ""}`}>
+      <span
+        className={`flex h-8 w-8 items-center justify-center rounded-lg mb-3 ${
+          alert ? "bg-amber-100 text-amber-700" : "bg-navy-light text-navy"
+        }`}
+      >
         <Icon size={16} strokeWidth={2.2} />
       </span>
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="font-display text-xl font-bold mt-1 text-navy-dark">{value}</div>
+      <div className={`font-display text-xl font-bold mt-1 ${alert ? "text-amber-700" : "text-navy-dark"}`}>{value}</div>
     </div>
   );
 }
