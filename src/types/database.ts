@@ -251,3 +251,18 @@ export interface Purchase {
   created_at: string;
   received_at: string | null;
 }
+
+export interface PurchaseItem {
+  id: string;
+  purchase_id: string;
+  product_id: string;
+  quantity: number;
+  unit_price: number;
+}
+
+export interface PurchaseContainerItem {
+  id: string;
+  purchase_id: string;
+  container_type_id: string;
+  quantity: number;
+}
