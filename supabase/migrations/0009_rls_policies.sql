@@ -374,4 +374,4 @@ create policy occurrences_write on occurrences for all to authenticated
 
 create policy audit_events_read on audit_events for select to authenticated
   using (is_back_office() or current_role_name() = 'auditor');
-create policy audit_events_no_direct_write on audit_events for insert to authenticated using (false) with check (false);
+create policy audit_events_no_direct_write on audit_events for insert to authenticated with check (false);
