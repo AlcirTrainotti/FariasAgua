@@ -29,6 +29,8 @@
 | RN-023 | Repetição de comando crítico com a mesma chave é idempotente. | API |
 | RN-024 | Alteração de preço gera histórico e vigência. | produtos |
 | RN-025 | Registros com histórico não são apagados; são inativados. | cadastros |
+| RN-026 | Compra debita da base os cascos entregues ao fornecedor e credita os produtos cheios só no recebimento. | compras |
+| RN-027 | Acúmulo de cascos não úteis (Imperatriz/Life) acima de um limite parametrizável gera alerta na tela de Estoque. | cascos |
 
 ## Padrão para novas regras
 

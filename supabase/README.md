@@ -8,7 +8,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 1. Crie o projeto no [Supabase Dashboard](https://supabase.com/dashboard) com o
    nome correspondente ao ambiente (`docs/governance/environment-strategy.md`).
 2. Abra **SQL Editor** no projeto e rode cada arquivo de `migrations/`, em
-   ordem numérica (`0001_...` até `0014_...`), colando o conteúdo e executando.
+   ordem numérica (`0001_...` até `0017_...`), colando o conteúdo e executando.
    Alternativa: instale a [Supabase CLI](https://supabase.com/docs/guides/cli),
    rode `supabase link --project-ref <ref>` e depois `supabase db push`.
 3. Copie a URL e a `anon key` do projeto (Project Settings → API) para
@@ -60,6 +60,9 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 | `0012_operational_rpc.sql` | Comandos transacionais do fluxo crítico (UC-001 a UC-007) |
 | `0013_photos_and_storage.sql` | Foto de produto/perfil, buckets de storage, `update_own_profile()` |
 | `0014_partner_addresses.sql` | Coluna `address` em `suppliers` e `customers` |
+| `0015_container_alert_parameter.sql` | Parâmetro e função de alerta de acúmulo de cascos não úteis |
+| `0016_purchase_containers_rpc.sql` | `purchase_container_items` + RPCs `register_purchase`/`receive_purchase` |
+| `0017_atendente_vendedor_vendas.sql` | RLS e `register_spot_sale` habilitando atendente_vendedor a lançar vendas |
 
 ## Edge Functions
 

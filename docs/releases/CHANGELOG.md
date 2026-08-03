@@ -53,11 +53,33 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     adicionar ou trocar a foto a qualquer momento; alteração de preço no mesmo
     formulário gera novo registro de vigência em vez de sobrescrever o
     histórico (RN-024).
+- **Reavaliação de cascos, estoque e compras (2026-08-03):**
+  - **Correção importante:** a tela de Jornada nunca enviava o tipo de casco
+    (útil/não útil) ao registrar entrega ou venda avulsa — os cascos
+    recolhidos do cliente não eram lançados no estoque. Agora cada item tem
+    um seletor de tipo de casco (sugerido a partir do produto, editável),
+    obrigatório sempre que houver casco recolhido.
+  - Novo cadastro "Tipos de casco" (`/cascos`): nome, classificação útil/não
+    útil (RN-018) e ativo/inativo — antes só existia via seed SQL.
+  - Estoque e Frota agora quebram "vazios" em úteis x não úteis por base, e a
+    tela de Estoque mostra um alerta quando cascos não úteis (Imperatriz/Life)
+    acumulados numa base passam de um limite configurável (RN-027,
+    `0015_container_alert_parameter.sql`).
+  - Compras agora modela o giro físico completo (RN-026): ao salvar, a filial
+    já entrega os cascos (úteis e/ou não úteis) ao fornecedor e eles saem do
+    estoque; ao "Receber", os produtos cheios entram. Tudo transacional via
+    `register_purchase`/`receive_purchase` (`0016_purchase_containers_rpc.sql`),
+    substituindo o lançamento manual anterior.
+  - Vendas ganhou o botão "Adicionar venda" (atendente_vendedor ou back-office
+    lança uma venda avulsa contra qualquer jornada ativa) e passou a mostrar
+    dados reais de entregas/vendas avulsas/pagamentos em vez do mock. RLS e
+    `register_spot_sale` ajustados para o papel atendente_vendedor
+    (`0017_atendente_vendedor_vendas.sql`).
 
 ### Known gaps (fora desta versão)
 
-- Dashboard e tela de Vendas ainda usam dados de demonstração (`src/data/mock.ts`);
-  serão ligados ao banco numa iteração seguinte.
+- Dashboard ainda usa dados de demonstração (`src/data/mock.ts`); Vendas já foi
+  ligada ao banco (entregas, vendas avulsas e pagamentos reais).
 - Pedidos/distribuição (UC-003) têm apenas o schema; a UI de atribuição de pedido a
   jornada ainda não foi construída — entrega e venda avulsa funcionam sem pedido prévio.
 - App mobile nativo do entregador não existe ainda — o fluxo de jornada roda na web,
