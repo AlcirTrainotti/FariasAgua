@@ -61,15 +61,26 @@ export async function logout(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-export type ProfileWithEmployee = UserProfile & { employee_name: string | null };
+export type ProfileWithEmployee = UserProfile & {
+  employee_name: string | null;
+  employee_phone: string | null;
+  employee_photo_url: string | null;
+};
 
 export async function fetchOwnProfile(userId: string): Promise<ProfileWithEmployee | null> {
   const { data, error } = await supabase
     .from("user_profiles")
-    .select("*, employees(name)")
+    .select("*, employees(name, phone, photo_url)")
     .eq("id", userId)
     .maybeSingle();
   if (error || !data) return null;
-  const { employees, ...profile } = data as UserProfile & { employees: { name: string } | null };
-  return { ...profile, employee_name: employees?.name ?? null };
+  const { employees, ...profile } = data as UserProfile & {
+    employees: { name: string; phone: string | null; photo_url: string | null } | null;
+  };
+  return {
+    ...profile,
+    employee_name: employees?.name ?? null,
+    employee_phone: employees?.phone ?? null,
+    employee_photo_url: employees?.photo_url ?? null,
+  };
 }
