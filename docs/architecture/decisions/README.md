@@ -5,3 +5,4 @@ Rejeitada. Cada ADR contém contexto, decisão, consequências e alternativas.
 ADR aceita não é reescrita para mudar a decisão: crie outra e relacione ambas.
 
 - [ADR-001 — API-first e imutabilidade](ADR-001-api-first-and-immutability.md)
+- [ADR-002 — Login por CPF sobre Supabase Auth via e-mail sintético](ADR-002-cpf-login-synthetic-email.md)

@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
@@ -11,20 +11,55 @@ import {
   LogOut,
   Smartphone,
   X,
+  Route as RouteIcon,
 } from "lucide-react";
+import { logout } from "../lib/auth";
+import type { UserRole } from "../types/database";
 
-const items = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/produtos", label: "Produtos", icon: Package },
-  { to: "/estoque", label: "Estoque", icon: Boxes },
-  { to: "/compras", label: "Compras", icon: ShoppingCart },
-  { to: "/parceiros", label: "Parceiros (BP)", icon: Handshake },
-  { to: "/vendas", label: "Vendas", icon: Droplets },
-  { to: "/frota", label: "Filiais & Frota", icon: Truck },
-  { to: "/usuarios", label: "Usuários", icon: Users },
+const backOffice: UserRole[] = [
+  "administrador",
+  "gestor_operacional",
+  "atendente_vendedor",
+  "estoquista",
+  "financeiro",
+  "auditor",
 ];
 
-export default function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+const items: {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  end?: boolean;
+  allow: UserRole[];
+}[] = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, allow: [...backOffice, "entregador"] },
+  { to: "/jornada", label: "Jornada", icon: RouteIcon, allow: ["entregador", "administrador", "gestor_operacional"] },
+  { to: "/produtos", label: "Produtos", icon: Package, allow: backOffice },
+  { to: "/estoque", label: "Estoque", icon: Boxes, allow: backOffice },
+  { to: "/compras", label: "Compras", icon: ShoppingCart, allow: backOffice },
+  { to: "/parceiros", label: "Parceiros (BP)", icon: Handshake, allow: backOffice },
+  { to: "/vendas", label: "Vendas", icon: Droplets, allow: backOffice },
+  { to: "/frota", label: "Filiais & Frota", icon: Truck, allow: backOffice },
+  { to: "/usuarios", label: "Usuários", icon: Users, allow: ["administrador", "gestor_operacional"] },
+];
+
+export default function Sidebar({
+  open,
+  onClose,
+  role,
+}: {
+  open: boolean;
+  onClose: () => void;
+  role?: UserRole;
+}) {
+  const navigate = useNavigate();
+  const visibleItems = role ? items.filter((i) => i.allow.includes(role)) : items;
+
+  async function handleLogout() {
+    await logout();
+    navigate("/login", { replace: true });
+  }
+
   return (
     <>
       {/* Backdrop — só no mobile, quando o menu está aberto */}
@@ -52,7 +87,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         </div>
 
         <nav className="flex-1 flex flex-col gap-0.5 overflow-y-auto">
-          {items.map(({ to, label, icon: Icon, end }) => (
+          {visibleItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -80,7 +115,10 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           <Smartphone size={16} />
           Ver app do entregador
         </NavLink>
-        <button className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+        >
           <LogOut size={16} />
           Sair do sistema
         </button>

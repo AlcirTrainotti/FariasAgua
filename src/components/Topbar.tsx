@@ -1,21 +1,17 @@
 import { Menu } from "lucide-react";
 import Badge from "./ui/Badge";
 
-const roleTone = {
-  Administrador: "info",
-  Gestor: "success",
-  Entregador: "warning",
-} as const;
-
 export default function Topbar({
   title,
   userName,
-  role,
+  roleLabel,
+  roleTone = "info",
   onMenuClick,
 }: {
   title: string;
   userName: string;
-  role: "Administrador" | "Gestor" | "Entregador";
+  roleLabel: string;
+  roleTone?: "neutral" | "success" | "danger" | "warning" | "info";
   onMenuClick: () => void;
 }) {
   const initials = userName
@@ -40,7 +36,7 @@ export default function Topbar({
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <div className="text-right hidden sm:block">
           <div className="text-[13px] font-semibold text-ink leading-tight">{userName}</div>
-          <Badge tone={roleTone[role]}>{role}</Badge>
+          <Badge tone={roleTone}>{roleLabel}</Badge>
         </div>
         <div className="h-9 w-9 shrink-0 rounded-full bg-brand-green text-white flex items-center justify-center text-[12.5px] font-display font-semibold">
           {initials}
