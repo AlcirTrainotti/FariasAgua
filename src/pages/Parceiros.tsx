@@ -10,7 +10,7 @@ export default function Parceiros() {
   const [tab, setTab] = useState<"fornecedores" | "clientes">("fornecedores");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [form, setForm] = useState({ name: "", document: "", phone: "" });
+  const [form, setForm] = useState({ name: "", document: "", phone: "", address: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partner | null>(null);
@@ -40,11 +40,12 @@ export default function Parceiros() {
       name: form.name,
       document: form.document || null,
       phone: form.phone || null,
+      address: form.address || null,
     });
     if (insertError) {
       setError(insertError.message);
     } else {
-      setForm({ name: "", document: "", phone: "" });
+      setForm({ name: "", document: "", phone: "", address: "" });
       load();
     }
     setSaving(false);
@@ -97,6 +98,10 @@ export default function Parceiros() {
             <label className="label">Telefone</label>
             <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
+          <div className="sm:col-span-3">
+            <label className="label">Endereço</label>
+            <input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </div>
         </div>
         {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
         <button className="btn-primary mt-4" disabled={saving || !form.name} onClick={handleAdd}>
@@ -113,6 +118,7 @@ export default function Parceiros() {
                 <th>Nome</th>
                 <th>Documento</th>
                 <th>Telefone</th>
+                <th>Endereço</th>
                 <th></th>
               </tr>
             </thead>
@@ -122,6 +128,7 @@ export default function Parceiros() {
                   <td className="font-medium">{p.name}</td>
                   <td className="text-slate-500">{p.document ?? "—"}</td>
                   <td className="text-slate-500">{p.phone ?? "—"}</td>
+                  <td className="text-slate-500">{p.address ?? "—"}</td>
                   <td>
                     <div className="flex gap-1.5 justify-end">
                       <button className="btn-ghost px-2.5" onClick={() => setEditing(p)} aria-label="Editar">
@@ -136,7 +143,7 @@ export default function Parceiros() {
               ))}
               {list.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="text-center text-slate-400 py-6">
+                  <td colSpan={5} className="text-center text-slate-400 py-6">
                     Nenhum registro ainda.
                   </td>
                 </tr>
@@ -194,6 +201,7 @@ function EditPartnerModal({
   const [name, setName] = useState(partner.name);
   const [document, setDocument] = useState(partner.document ?? "");
   const [phone, setPhone] = useState(partner.phone ?? "");
+  const [address, setAddress] = useState(partner.address ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -202,7 +210,7 @@ function EditPartnerModal({
     setError(null);
     const { error: updateError } = await supabase
       .from(table)
-      .update({ name, document: document || null, phone: phone || null })
+      .update({ name, document: document || null, phone: phone || null, address: address || null })
       .eq("id", partner.id);
     if (updateError) {
       setError(updateError.message);
@@ -234,6 +242,10 @@ function EditPartnerModal({
           <div>
             <label className="label">Telefone</label>
             <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Endereço</label>
+            <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
           </div>
         </div>
         {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
