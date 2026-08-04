@@ -1,18 +1,72 @@
-import { useState } from "react";
-import { Instagram } from "lucide-react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { useEffect, useState, useCallback } from "react";
+import { Plus, X, Pencil, UserX } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { fornecedores, evolucaoPreco, comprasHistorico } from "@/data/mock";
+import { supabase } from "@/lib/supabase";
+import type { Customer, Supplier } from "@/types/database";
+
+type Partner = Customer | Supplier;
 
 export default function Parceiros() {
   const [tab, setTab] = useState<"fornecedores" | "clientes">("fornecedores");
-  const [selected, setSelected] = useState(0);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [form, setForm] = useState({ name: "", document: "", phone: "", address: "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Partner | null>(null);
+  const [deactivating, setDeactivating] = useState<Partner | null>(null);
+
+  const load = useCallback(async () => {
+    const [{ data: s }, { data: c }] = await Promise.all([
+      supabase.from("suppliers").select("*").eq("active", true).order("name"),
+      supabase.from("customers").select("*").eq("active", true).order("name"),
+    ]);
+    setSuppliers((s as Supplier[]) ?? []);
+    setCustomers((c as Customer[]) ?? []);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const table = tab === "fornecedores" ? "suppliers" : "customers";
+  const list = tab === "fornecedores" ? suppliers : customers;
+
+  async function handleAdd() {
+    if (!form.name) return;
+    setSaving(true);
+    setError(null);
+    const { error: insertError } = await supabase.from(table).insert({
+      name: form.name,
+      document: form.document || null,
+      phone: form.phone || null,
+      address: form.address || null,
+    });
+    if (insertError) {
+      setError(insertError.message);
+    } else {
+      setForm({ name: "", document: "", phone: "", address: "" });
+      load();
+    }
+    setSaving(false);
+  }
+
+  async function handleDeactivate(partner: Partner) {
+    setError(null);
+    const { error: updateError } = await supabase.from(table).update({ active: false }).eq("id", partner.id);
+    if (updateError) {
+      setError(updateError.message);
+    } else {
+      setDeactivating(null);
+      load();
+    }
+  }
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-[15px] font-display font-semibold text-navy-dark">Parceiros de negócio</h2>
-        <p className="text-xs text-slate-500 mt-0.5">Fornecedores com controle completo. Clientes ainda sem prioridade de cadastro.</p>
+        <p className="text-xs text-slate-500 mt-0.5">Fornecedores com controle completo. Clientes com cadastro simples.</p>
       </div>
 
       <div className="flex items-center gap-1 border-b border-slate-100">
@@ -25,175 +79,180 @@ export default function Parceiros() {
             }`}
           >
             {t}
-            {t === "clientes" && <span className="text-[10.5px] font-normal text-slate-400 ml-1.5">(baixa prioridade)</span>}
           </button>
         ))}
       </div>
 
-      {tab === "fornecedores" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
-          <Card className="p-3 lg:h-fit overflow-x-auto lg:overflow-visible">
-            <div className="flex lg:flex-col gap-1 lg:gap-0">
-              {fornecedores.map((f, i) => (
-                <button
-                  key={f.nome}
-                  onClick={() => setSelected(i)}
-                  className={`w-56 lg:w-full shrink-0 lg:shrink flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${
-                    selected === i ? "bg-navy-light" : "hover:bg-slate-50"
-                  }`}
-                >
-                  <span className="h-9 w-9 rounded-full bg-navy text-white flex items-center justify-center text-[12px] font-display font-semibold shrink-0">
-                    {f.sigla}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-ink truncate">{f.nome}</div>
-                    <div className="text-[11px] text-slate-500 truncate">{f.sub}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          <div className="space-y-5">
-            <Card>
-              <CardHeader
-                title={fornecedores[selected].nome}
-                action={
-                  <a
-                    href="https://www.instagram.com/lindaguadaserra/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary"
-                  >
-                    <Instagram size={15} /> @lindaguadaserra
-                  </a>
-                }
-              />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <dl className="text-[12.5px] divide-y divide-slate-50">
-                  <Row label="Razão social" value="Lind'água da Serra Distribuidora" />
-                  <Row label="CNPJ" value="00.000.000/0001-00" />
-                  <Row label="Endereço" value="Joinville - SC" />
-                  <Row label="Contato principal" value="Sra. Linda Souza" />
-                  <Row label="Cargo" value="Gerente Comercial" />
-                  <Row label="Telefone / WhatsApp" value="(47) 9 9999-0000" />
-                  <Row label="E-mail" value="comercial@lindagua.com.br" />
-                  <Row label="Exclusividade" value="Sim — região de Joinville" />
-                </dl>
-                <div className="bg-surface rounded-xl p-4">
-                  <h4 className="text-[13px] font-semibold text-navy-dark mb-3">Tabela de preços atual</h4>
-                  <table className="table-clean">
-                    <thead>
-                      <tr>
-                        <th>Produto</th>
-                        <th>R$ unit.</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>Garrafão 20L</td>
-                        <td>R$ 7,80</td>
-                      </tr>
-                      <tr>
-                        <td>Garrafão 10L</td>
-                        <td>R$ 5,90</td>
-                      </tr>
-                      <tr>
-                        <td>Galão 5L</td>
-                        <td>R$ 3,40</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </Card>
-
-            <Card>
-              <CardHeader title="Evolução do preço" subtitle="Garrafão 20L — últimos 6 meses" />
-              <ResponsiveContainer width="100%" height={180}>
-                <LineChart data={evolucaoPreco}>
-                  <CartesianGrid vertical={false} stroke="#F1F4F8" />
-                  <XAxis dataKey="mes" tick={{ fontSize: 12, fill: "#8A93A3" }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[6, 8.5]} tick={{ fontSize: 11, fill: "#8A93A3" }} axisLine={false} tickLine={false} width={30} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: 10, border: "1px solid #E7EBF0", fontSize: 12.5 }}
-                    formatter={(v: number) => [`R$ ${v.toFixed(2)}`, "Preço"]}
-                  />
-                  <Line type="monotone" dataKey="preco" stroke="#28A745" strokeWidth={2.5} dot={{ r: 3, fill: "#0D3B66" }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </Card>
-
-            <Card>
-              <CardHeader title="Histórico de compras" />
-              <div className="overflow-x-auto -mx-1">
-                <table className="table-clean min-w-[420px] sm:min-w-0">
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      <th>NF</th>
-                      <th>Itens</th>
-                      <th>Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {comprasHistorico.map((c, i) => (
-                      <tr key={i}>
-                        <td className="text-slate-500">{c.data}</td>
-                        <td>{c.nf}</td>
-                        <td>{c.itens}</td>
-                        <td className="font-medium">{c.total}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
+      <Card>
+        <CardHeader title={tab === "fornecedores" ? "Novo fornecedor" : "Novo cliente"} />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="label">Nome</label>
+            <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Documento (CNPJ/CPF)</label>
+            <input className="input" value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Telefone</label>
+            <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </div>
+          <div className="sm:col-span-3">
+            <label className="label">Endereço</label>
+            <input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </div>
         </div>
-      ) : (
-        <Card>
-          <p className="text-xs text-slate-500 mb-4">
-            Cadastro simplificado de clientes (não prioritário nesta fase). Nome, telefone e endereço são coletados
-            automaticamente durante a venda pelo app do entregador.
-          </p>
-          <div className="overflow-x-auto -mx-1">
-            <table className="table-clean min-w-[480px] sm:min-w-0">
-              <thead>
-                <tr>
-                  <th>Nome</th>
-                  <th>Telefone</th>
-                  <th>Bairro</th>
-                  <th>Última compra</th>
+        {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
+        <button className="btn-primary mt-4" disabled={saving || !form.name} onClick={handleAdd}>
+          <Plus size={15} /> {saving ? "Salvando…" : "Adicionar"}
+        </button>
+      </Card>
+
+      <Card>
+        <CardHeader title={tab === "fornecedores" ? "Fornecedores cadastrados" : "Clientes cadastrados"} />
+        <div className="overflow-x-auto -mx-1">
+          <table className="table-clean min-w-[560px] sm:min-w-0">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Documento</th>
+                <th>Telefone</th>
+                <th>Endereço</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.id}>
+                  <td className="font-medium">{p.name}</td>
+                  <td className="text-slate-500">{p.document ?? "—"}</td>
+                  <td className="text-slate-500">{p.phone ?? "—"}</td>
+                  <td className="text-slate-500">{p.address ?? "—"}</td>
+                  <td>
+                    <div className="flex gap-1.5 justify-end">
+                      <button className="btn-ghost px-2.5" onClick={() => setEditing(p)} aria-label="Editar">
+                        <Pencil size={14} />
+                      </button>
+                      <button className="btn-ghost px-2.5 text-red-600" onClick={() => setDeactivating(p)} aria-label="Desativar">
+                        <UserX size={14} />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
+              ))}
+              {list.length === 0 && (
                 <tr>
-                  <td className="font-medium">Sr. Antônio</td>
-                  <td>(47) 9 8888-1111</td>
-                  <td>Centro</td>
-                  <td>25/07/2026</td>
+                  <td colSpan={5} className="text-center text-slate-400 py-6">
+                    Nenhum registro ainda.
+                  </td>
                 </tr>
-                <tr>
-                  <td className="font-medium">Padaria Bom Pão</td>
-                  <td>(47) 9 8888-2222</td>
-                  <td>América</td>
-                  <td>24/07/2026</td>
-                </tr>
-              </tbody>
-            </table>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {editing && (
+        <EditPartnerModal
+          partner={editing}
+          table={table}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            load();
+          }}
+        />
+      )}
+
+      {deactivating && (
+        <div className="fixed inset-0 z-50 bg-navy-dark/50 flex items-center justify-center p-5" onClick={() => setDeactivating(null)}>
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display font-semibold text-navy-dark text-[15px] mb-2">Desativar {deactivating.name}?</h3>
+            <p className="text-xs text-slate-500 mb-5">
+              O cadastro não é apagado (histórico é preservado) — só deixa de aparecer nas listas e seleções.
+            </p>
+            <div className="flex gap-2.5">
+              <button className="btn-primary bg-red-600 hover:bg-red-700" onClick={() => handleDeactivate(deactivating)}>
+                Desativar
+              </button>
+              <button className="btn-ghost" onClick={() => setDeactivating(null)}>
+                Cancelar
+              </button>
+            </div>
           </div>
-        </Card>
+        </div>
       )}
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function EditPartnerModal({
+  partner,
+  table,
+  onClose,
+  onSaved,
+}: {
+  partner: Partner;
+  table: "suppliers" | "customers";
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(partner.name);
+  const [document, setDocument] = useState(partner.document ?? "");
+  const [phone, setPhone] = useState(partner.phone ?? "");
+  const [address, setAddress] = useState(partner.address ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit() {
+    setSaving(true);
+    setError(null);
+    const { error: updateError } = await supabase
+      .from(table)
+      .update({ name, document: document || null, phone: phone || null, address: address || null })
+      .eq("id", partner.id);
+    if (updateError) {
+      setError(updateError.message);
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    onSaved();
+  }
+
   return (
-    <div className="flex justify-between py-2">
-      <span className="text-slate-500">{label}</span>
-      <span className="font-semibold text-ink">{value}</span>
+    <div className="fixed inset-0 z-50 bg-navy-dark/50 flex items-center justify-center p-5" onClick={onClose}>
+      <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between mb-5">
+          <h3 className="font-display font-semibold text-navy-dark text-[15px]">Editar {table === "suppliers" ? "fornecedor" : "cliente"}</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="label">Nome</label>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Documento (CNPJ/CPF)</label>
+            <input className="input" value={document} onChange={(e) => setDocument(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Telefone</label>
+            <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Endereço</label>
+            <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
+          </div>
+        </div>
+        {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
+        <button className="btn-primary w-full mt-6" disabled={saving || !name} onClick={handleSubmit}>
+          {saving ? "Salvando…" : "Salvar alterações"}
+        </button>
+      </div>
     </div>
   );
 }

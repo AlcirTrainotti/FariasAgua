@@ -14,15 +14,18 @@
 
 - `RF-PRD-001`: manter produtos, unidade, volume, preço e exigência de casco.
 - `RF-CLI-001`: manter clientes, múltiplos endereços e histórico de pedidos.
-- `RF-FOR-001`: manter fornecedores, produtos fornecidos e condições.
+- `RF-FOR-001`: manter fornecedores, endereço, produtos fornecidos e condições.
 - `RF-VEI-001`: manter veículos, capacidade, base, situação e quilometragem.
 
 ## Estoque e suprimentos
 
-- `RF-EST-001`: consultar saldos por localização, produto e tipo de casco.
+- `RF-EST-001`: consultar saldos por localização, produto e tipo de casco,
+  distinguindo cascos úteis de não úteis (RN-018) e alertando acúmulo (RN-027).
 - `RF-EST-002`: contar fisicamente e gerar ajuste justificado de divergência.
 - `RF-MOV-001`: criar, confirmar e estornar movimentações rastreáveis.
-- `RF-CMP-001`: registrar compra, conferência e entrada na base.
+- `RF-CAS-001`: manter o catálogo de tipos de casco e sua classificação útil/não útil.
+- `RF-CMP-001`: registrar compra (incluindo os cascos entregues ao fornecedor),
+  conferência e entrada dos produtos cheios na base (RN-026).
 - `RF-CAR-001`: carregar/recarregar veículo validando saldo e capacidade.
 
 ## Operação
@@ -31,7 +34,8 @@
 - `RF-PED-001`: criar, priorizar, atribuir, alterar e cancelar pedidos elegíveis.
 - `RF-DIS-001`: distribuir e reordenar pedidos entre entregadores ativos.
 - `RF-ENT-001`: concluir entrega, incluindo quantidades, cascos, localização e ocorrência.
-- `RF-VAV-001`: registrar venda avulsa durante jornada autorizada.
+- `RF-VAV-001`: registrar venda avulsa durante jornada autorizada (pelo próprio
+  entregador, por atendente_vendedor ou por back-office).
 - `RF-PAG-001`: registrar forma, valor, troco e conciliação de pagamento.
 - `RF-RET-001`: conferir retorno, estoque, cascos, valores e quilometragem.
 - `RF-FEC-001`: fechar e aprovar jornada, justificando divergências.
