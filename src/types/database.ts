@@ -11,7 +11,7 @@ export type UserRole =
   | "financeiro"
   | "auditor";
 
-export type JourneyStatus = "aberta" | "em_retorno" | "fechada" | "cancelada";
+export type JourneyStatus = "fila" | "aberta" | "em_retorno" | "fechada" | "cancelada";
 export type DeliveryStatus = "pendente" | "concluida" | "cancelada";
 export type OrderStatus = "pendente" | "atribuido" | "em_rota" | "concluido" | "cancelado";
 export type MovementType = "entrada" | "saida" | "transferencia" | "ajuste" | "estorno";
@@ -68,6 +68,7 @@ export interface Product {
   volume_l: number | null;
   requires_container: boolean;
   container_type_id: string | null;
+  container_deposit_price: number | null;
   photo_url: string | null;
   active: boolean;
   current_price?: number;
@@ -135,11 +136,11 @@ export interface StockBalance {
 
 export interface Journey {
   id: string;
-  vehicle_id: string;
+  vehicle_id: string | null;
   driver_employee_id: string;
   base_id: string;
   status: JourneyStatus;
-  odometer_start: number;
+  odometer_start: number | null;
   odometer_end: number | null;
   started_at: string;
   return_started_at: string | null;
@@ -184,6 +185,13 @@ export interface DeliveryItem {
   containers_collected: number;
 }
 
+export interface DeliveryContainerItem {
+  id: string;
+  delivery_id: string;
+  container_type_id: string;
+  quantity: number;
+}
+
 export interface SpotSale {
   id: string;
   journey_id: string;
@@ -202,6 +210,13 @@ export interface SpotSaleItem {
   unit_price: number;
   container_type_id: string | null;
   containers_collected: number;
+}
+
+export interface SpotSaleContainerItem {
+  id: string;
+  spot_sale_id: string;
+  container_type_id: string;
+  quantity: number;
 }
 
 export interface Payment {
@@ -265,4 +280,24 @@ export interface PurchaseContainerItem {
   purchase_id: string;
   container_type_id: string;
   quantity: number;
+}
+
+export interface Order {
+  id: string;
+  customer_id: string;
+  base_id: string;
+  status: OrderStatus;
+  priority: number;
+  assigned_journey_id: string | null;
+  preferred_driver_employee_id: string | null;
+  position: number | null;
+  created_at: string;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  quantity: number;
+  unit_price: number;
 }

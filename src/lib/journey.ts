@@ -3,8 +3,11 @@ import { supabase } from "./supabase";
 export interface JourneyItemInput {
   product_id: string;
   quantity: number;
-  container_type_id?: string | null;
-  containers_collected?: number;
+}
+
+export interface ContainerItemInput {
+  container_type_id: string;
+  quantity: number;
 }
 
 export interface PaymentInput {
@@ -42,6 +45,7 @@ export const journeyApi = {
     orderId: string | null,
     address: string,
     items: JourneyItemInput[],
+    containerItems: ContainerItemInput[],
     payment: PaymentInput
   ) {
     const { data, error } = await supabase.rpc("complete_delivery", {
@@ -49,12 +53,8 @@ export const journeyApi = {
       p_customer_id: customerId,
       p_order_id: orderId,
       p_address: address,
-      p_items: items.map((i) => ({
-        product_id: i.product_id,
-        quantity: i.quantity,
-        container_type_id: i.container_type_id ?? null,
-        containers_collected: i.containers_collected ?? 0,
-      })),
+      p_items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+      p_container_items: containerItems,
       p_payment: payment,
     });
     if (error) throw error;
@@ -67,6 +67,7 @@ export const journeyApi = {
     walkInName: string | null,
     address: string,
     items: (JourneyItemInput & { unit_price: number })[],
+    containerItems: ContainerItemInput[],
     payment: PaymentInput
   ) {
     const { data, error } = await supabase.rpc("register_spot_sale", {
@@ -74,7 +75,8 @@ export const journeyApi = {
       p_customer_id: customerId,
       p_walk_in_name: walkInName,
       p_address: address,
-      p_items: items,
+      p_items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price })),
+      p_container_items: containerItems,
       p_payment: payment,
     });
     if (error) throw error;
@@ -113,6 +115,16 @@ export const journeyApi = {
       p_notes: notes,
     });
     if (error) throw error;
+  },
+
+  /** Back-office cria uma jornada "em fila" para o entregador, sem veículo — ele
+   * assume e escolhe o veículo ao abrir a própria jornada (RF-JOR-001). */
+  async queueJourneyForDriver(driverEmployeeId: string) {
+    const { data, error } = await supabase.rpc("queue_journey_for_driver", {
+      p_driver_employee_id: driverEmployeeId,
+    });
+    if (error) throw error;
+    return data as string;
   },
 };
 
