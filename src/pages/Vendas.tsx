@@ -1,32 +1,39 @@
 import { useEffect, useState, useCallback } from "react";
 import { DollarSign, Receipt, TrendingUp, AlertCircle, MapPin, Plus, X, Trash2, RefreshCw } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
+import Badge from "@/components/ui/Badge";
 import { supabase } from "@/lib/supabase";
 import { extractErrorCode } from "@/lib/journey";
 import { createOrderForDriver } from "@/lib/orders";
 import { formatDocument } from "@/lib/format";
+import { computeDepositCharge } from "@/lib/deposits";
 import type {
   Journey,
   Vehicle,
   Employee,
   Customer,
   Product,
+  ContainerType,
   Delivery,
   DeliveryItem,
   SpotSale,
   SpotSaleItem,
+  Order,
+  OrderItem,
   Payment,
 } from "@/types/database";
 
 interface SaleRow {
   id: string;
-  kind: "entrega" | "venda avulsa";
+  kind: "entrega" | "venda avulsa" | "pedido";
+  status: "concluida" | "pendente" | "atribuido";
   createdAt: string;
   driverName: string;
   vehiclePlate: string;
   clienteLabel: string;
   itemLabel: string;
   address: string | null;
+  valorTabela: number | null;
   payment: Payment | null;
 }
 
@@ -49,6 +56,8 @@ export default function Vendas() {
       { data: spotSales },
       { data: spotSaleItems },
       { data: payments },
+      { data: orders },
+      { data: orderItems },
     ] = await Promise.all([
       supabase.from("journeys").select("*"),
       supabase.from("vehicles").select("id, plate"),
@@ -60,6 +69,8 @@ export default function Vendas() {
       supabase.from("spot_sales").select("*").order("created_at", { ascending: false }).limit(40),
       supabase.from("spot_sale_items").select("*"),
       supabase.from("payments").select("*"),
+      supabase.from("orders").select("*").in("status", ["pendente", "atribuido"]).order("created_at", { ascending: false }).limit(40),
+      supabase.from("order_items").select("*"),
     ]);
 
     const journeyMap = new Map(((journeys as Journey[]) ?? []).map((j) => [j.id, j]));
@@ -82,36 +93,68 @@ export default function Vendas() {
     const deliveryRows: SaleRow[] = ((deliveries as Delivery[]) ?? []).map((d) => {
       const items = ((deliveryItems as DeliveryItem[]) ?? []).filter((i) => i.delivery_id === d.id);
       const { driverName, vehiclePlate } = driverAndVehicle(d.journey_id);
+      const payment = paymentByRef.get(`delivery:${d.id}`) ?? null;
       return {
         id: d.id,
         kind: "entrega",
+        status: "concluida",
         createdAt: d.created_at,
         driverName,
         vehiclePlate,
         clienteLabel: d.customer_id ? customerMap.get(d.customer_id) ?? "Cliente" : "Consumidor eventual",
         itemLabel: items.map((i) => `${productMap.get(i.product_id) ?? "Produto"} x${i.quantity}`).join(", ") || "—",
         address: d.address,
-        payment: paymentByRef.get(`delivery:${d.id}`) ?? null,
+        valorTabela: payment ? Number(payment.amount_expected) : null,
+        payment,
       };
     });
 
     const spotSaleRows: SaleRow[] = ((spotSales as SpotSale[]) ?? []).map((s) => {
       const items = ((spotSaleItems as SpotSaleItem[]) ?? []).filter((i) => i.spot_sale_id === s.id);
       const { driverName, vehiclePlate } = driverAndVehicle(s.journey_id);
+      const payment = paymentByRef.get(`spot_sale:${s.id}`) ?? null;
       return {
         id: s.id,
         kind: "venda avulsa",
+        status: "concluida",
         createdAt: s.created_at,
         driverName,
         vehiclePlate,
         clienteLabel: s.customer_id ? customerMap.get(s.customer_id) ?? "Cliente" : s.walk_in_name || "Consumidor eventual",
         itemLabel: items.map((i) => `${productMap.get(i.product_id) ?? "Produto"} x${i.quantity}`).join(", ") || "—",
         address: s.address,
-        payment: paymentByRef.get(`spot_sale:${s.id}`) ?? null,
+        valorTabela: payment ? Number(payment.amount_expected) : null,
+        payment,
       };
     });
 
-    const all = [...deliveryRows, ...spotSaleRows].sort(
+    const orderRows: SaleRow[] = ((orders as Order[]) ?? []).map((o) => {
+      const items = ((orderItems as OrderItem[]) ?? []).filter((i) => i.order_id === o.id);
+      let driverName = "—";
+      let vehiclePlate = "—";
+      if (o.status === "atribuido" && o.assigned_journey_id) {
+        const dv = driverAndVehicle(o.assigned_journey_id);
+        driverName = dv.driverName;
+        vehiclePlate = dv.vehiclePlate;
+      } else if (o.preferred_driver_employee_id) {
+        driverName = employeeMap.get(o.preferred_driver_employee_id) ?? "—";
+      }
+      return {
+        id: o.id,
+        kind: "pedido",
+        status: o.status === "atribuido" ? "atribuido" : "pendente",
+        createdAt: o.created_at,
+        driverName,
+        vehiclePlate,
+        clienteLabel: customerMap.get(o.customer_id) ?? "Cliente",
+        itemLabel: items.map((i) => `${productMap.get(i.product_id) ?? "Produto"} x${i.quantity}`).join(", ") || "—",
+        address: o.delivery_address,
+        valorTabela: items.reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0),
+        payment: null,
+      };
+    });
+
+    const all = [...orderRows, ...deliveryRows, ...spotSaleRows].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
     setRows(all);
@@ -186,10 +229,20 @@ export default function Vendas() {
                   <td>{v.vehiclePlate}</td>
                   <td>{v.clienteLabel}</td>
                   <td>{v.itemLabel}</td>
-                  <td>{v.payment ? fmt(Number(v.payment.amount_expected)) : "—"}</td>
+                  <td>{v.valorTabela != null ? fmt(v.valorTabela) : "—"}</td>
                   <td className={v.payment?.divergent ? "font-semibold text-rose-600" : ""}>
-                    {v.payment ? fmt(Number(v.payment.amount)) : "—"}
-                    {v.payment?.divergent && <AlertCircle size={13} className="inline ml-1 -mt-0.5" />}
+                    {v.kind === "pedido" ? (
+                      <Badge tone={v.status === "pendente" ? "warning" : "info"}>
+                        {v.status === "pendente" ? "Aguardando jornada" : "Em rota — aguardando entrega"}
+                      </Badge>
+                    ) : v.payment ? (
+                      <>
+                        {fmt(Number(v.payment.amount))}
+                        {v.payment.divergent && <AlertCircle size={13} className="inline ml-1 -mt-0.5" />}
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className="text-slate-500">
                     <span className="flex items-center gap-1">
@@ -249,10 +302,12 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [drivers, setDrivers] = useState<DriverOption[]>([]);
   const [driverId, setDriverId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
+  const [containerTypes, setContainerTypes] = useState<ContainerType[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [address, setAddress] = useState("");
   const [rows, setRows] = useState<{ productId: string; quantity: string }[]>([{ productId: "", quantity: "" }]);
+  const [containerRows, setContainerRows] = useState<{ containerTypeId: string; quantity: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Gerada uma vez por abertura do modal e reenviada em caso de retry — evita
@@ -262,18 +317,22 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const selectedDriver = drivers.find((d) => d.id === driverId) ?? null;
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
   // Valor estimado só para referência do vendedor — o preço real é sempre o vigente
-  // no servidor, e pagamento/cascos só são confirmados pelo entregador na entrega.
-  const estimatedTotal = rows.reduce((s, r) => {
+  // no servidor, e pagamento/cascos só são confirmados pelo entregador na entrega. Os
+  // cascos aqui são só uma previsão para deixar a estimativa mais próxima do real.
+  const itemsTotal = rows.reduce((s, r) => {
     const product = products.find((p) => p.id === r.productId);
     return s + (Number(r.quantity) || 0) * (product?.current_price ?? 0);
   }, 0);
+  const { charge: depositCharge, missingUnits } = computeDepositCharge(rows, containerRows, products);
+  const estimatedTotal = itemsTotal + depositCharge;
 
   useEffect(() => {
     (async () => {
-      const [{ data: allDrivers }, { data: journeys }, { data: pr }, { data: cu }, { data: prices }] = await Promise.all([
+      const [{ data: allDrivers }, { data: journeys }, { data: pr }, { data: ct }, { data: cu }, { data: prices }] = await Promise.all([
         supabase.from("employees").select("id, name").eq("role", "entregador").eq("active", true).order("name"),
         supabase.from("journeys").select("driver_employee_id").in("status", ["aberta", "em_retorno"]),
         supabase.from("products").select("*").eq("active", true).order("name"),
+        supabase.from("container_types").select("*").eq("active", true).order("name"),
         supabase.from("customers").select("*").eq("active", true).order("name"),
         supabase.from("product_prices").select("product_id, price, valid_to").is("valid_to", null),
       ]);
@@ -287,6 +346,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       );
       const priceMap = new Map((prices ?? []).map((p) => [p.product_id, Number(p.price)]));
       setProducts(((pr as Product[]) ?? []).map((p) => ({ ...p, current_price: priceMap.get(p.id) })));
+      setContainerTypes((ct as ContainerType[]) ?? []);
       setCustomers((cu as Customer[]) ?? []);
     })();
   }, []);
@@ -304,6 +364,16 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     setCustomerId(id);
     const customer = customers.find((c) => c.id === id);
     setAddress(customer?.address ?? "");
+  }
+
+  function addContainerRow() {
+    setContainerRows([...containerRows, { containerTypeId: "", quantity: "" }]);
+  }
+  function removeContainerRow(i: number) {
+    setContainerRows(containerRows.filter((_, idx) => idx !== i));
+  }
+  function updateContainerRow(i: number, patch: Partial<(typeof containerRows)[number]>) {
+    setContainerRows(containerRows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
   async function handleSubmit() {
@@ -347,6 +417,14 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
+        </div>
+
+        <div className="rounded-xl bg-navy-light/70 border border-navy/10 px-4 py-3.5 mb-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-navy/70">Valor estimado do pedido</p>
+            <p className="text-[11.5px] text-navy/70 mt-0.5">Pagamento e cascos só são confirmados pelo entregador na entrega.</p>
+          </div>
+          <p className="font-display text-2xl font-bold text-navy-dark whitespace-nowrap">R$ {estimatedTotal.toFixed(2)}</p>
         </div>
 
         <div className="space-y-4">
@@ -437,9 +515,44 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </button>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 text-[11.5px] text-slate-500">
-            Valor estimado do pedido: <span className="font-semibold text-navy-dark">R$ {estimatedTotal.toFixed(2)}</span> — pagamento
-            e cascos recolhidos só são confirmados pelo entregador no momento da entrega.
+          <div className="space-y-2 pt-4 border-t border-slate-100">
+            <label className="label mb-0">Previsão de cascos devolvidos (opcional)</label>
+            <p className="text-[11.5px] text-slate-500 -mt-1">
+              Só para deixar o valor estimado mais próximo do real — os cascos de verdade são conferidos pelo
+              entregador na entrega.
+            </p>
+            {containerRows.map((r, i) => (
+              <div key={i} className="flex flex-wrap items-end gap-2">
+                <div className="flex-1 min-w-[160px]">
+                  <label className="label text-[11px]">Tipo do casco</label>
+                  <select className="input" value={r.containerTypeId} onChange={(e) => updateContainerRow(i, { containerTypeId: e.target.value })}>
+                    <option value="">Selecione…</option>
+                    {containerTypes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.classification === "nao_util" ? " (não útil)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="w-24">
+                  <label className="label text-[11px]">Quantidade</label>
+                  <input className="input" type="number" value={r.quantity} onChange={(e) => updateContainerRow(i, { quantity: e.target.value })} />
+                </div>
+                <button type="button" className="btn-ghost px-2.5" onClick={() => removeContainerRow(i)} aria-label="Remover casco">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="btn-ghost" onClick={addContainerRow}>
+              <Plus size={14} /> Adicionar casco
+            </button>
+            {missingUnits > 0 && (
+              <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-1.5">
+                Previsão: faltariam {missingUnits} casco(s) para bater com a quantidade vendida — cobrança estimada de
+                R$ {depositCharge.toFixed(2)}.
+              </p>
+            )}
           </div>
         </div>
 

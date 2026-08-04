@@ -183,6 +183,19 @@ Formato baseado em Keep a Changelog e versões em SemVer.
   `0021_journey_queue_rpc.sql` (índice e funções, roda depois do 0020
   commitado). `0021_unified_order_for_driver.sql` e
   `0022_security_hardening_p0.sql` viraram `0022_` e `0023_` por causa disso.
+- **Ajustes no "Adicionar venda" após primeiro uso real (2026-08-03):**
+  - A tela de Vendas só mostrava entregas/vendas avulsas já concluídas — como
+    a venda agora nasce como pedido pendente/atribuído (e só vira entrega
+    quando o entregador confirma), a venda recém-criada não aparecia em
+    lugar nenhum. A tabela passa a listar também os pedidos pendentes e
+    atribuídos, com um selo indicando "Aguardando jornada" ou "Em rota —
+    aguardando entrega".
+  - Cascos voltaram ao modal como previsão opcional (não são enviados ao
+    servidor, só entram no cálculo do valor estimado exibido) — como o casco
+    não devolvido pode virar cobrança, o vendedor precisa poder estimar isso
+    na hora de vender.
+  - Valor estimado do pedido ganhou destaque num card no topo do modal, logo
+    abaixo do título.
 
 ### Known gaps (fora desta versão)
 
