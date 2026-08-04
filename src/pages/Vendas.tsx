@@ -2,7 +2,9 @@ import { useEffect, useState, useCallback } from "react";
 import { DollarSign, Receipt, TrendingUp, AlertCircle, MapPin, Plus, X, Trash2, RefreshCw } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { supabase } from "@/lib/supabase";
-import { journeyApi, extractErrorCode, type JourneyItemInput, type PaymentInput } from "@/lib/journey";
+import { journeyApi, extractErrorCode, type PaymentInput } from "@/lib/journey";
+import { queueOrderForDriver } from "@/lib/orders";
+import { computeDepositCharge } from "@/lib/deposits";
 import type {
   Journey,
   Vehicle,
@@ -74,7 +76,7 @@ export default function Vendas() {
       const j = journeyMap.get(journeyId);
       return {
         driverName: j ? employeeMap.get(j.driver_employee_id) ?? "—" : "—",
-        vehiclePlate: j ? vehicleMap.get(j.vehicle_id) ?? "—" : "—",
+        vehiclePlate: j?.vehicle_id ? vehicleMap.get(j.vehicle_id) ?? "—" : "—",
       };
     }
 
@@ -243,52 +245,67 @@ interface ActiveJourneyOption {
   label: string;
 }
 
+interface DriverOption {
+  id: string;
+  name: string;
+}
+
 function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [journeys, setJourneys] = useState<ActiveJourneyOption[]>([]);
-  const [journeyId, setJourneyId] = useState("");
+  const [drivers, setDrivers] = useState<DriverOption[]>([]);
+  const [target, setTarget] = useState(""); // "journey:<id>" ou "driver:<id>"
   const [products, setProducts] = useState<Product[]>([]);
   const [containerTypes, setContainerTypes] = useState<ContainerType[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [walkInName, setWalkInName] = useState("");
   const [address, setAddress] = useState("");
-  const [rows, setRows] = useState<
-    { productId: string; quantity: string; unitPrice: string; containerTypeId: string; containersCollected: string }[]
-  >([{ productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
+  const [rows, setRows] = useState<{ productId: string; quantity: string; unitPrice: string }[]>([
+    { productId: "", quantity: "", unitPrice: "" },
+  ]);
+  const [containerRows, setContainerRows] = useState<{ containerTypeId: string; quantity: string }[]>([]);
   const [method, setMethod] = useState<PaymentInput["method"]>("dinheiro");
   const [amount, setAmount] = useState("");
   const [divergenceReason, setDivergenceReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isQueued = target.startsWith("driver:");
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
-  const total = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unitPrice) || 0), 0);
+  const itemsTotal = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unitPrice) || 0), 0);
+  const { charge: depositCharge, missingUnits } = computeDepositCharge(rows, containerRows, products);
+  const total = itemsTotal + depositCharge;
 
   // Valor recebido vem pré-carregado com o total do pedido, mas o vendedor pode
   // ajustar (é assim que uma divergência de pagamento é detectada e sinalizada).
   useEffect(() => {
-    setAmount(total > 0 ? total.toFixed(2) : "");
-  }, [total]);
+    if (!isQueued) setAmount(total > 0 ? total.toFixed(2) : "");
+  }, [total, isQueued]);
 
   useEffect(() => {
     (async () => {
-      const [{ data: j }, { data: v }, { data: e }, { data: pr }, { data: ct }, { data: cu }, { data: prices }] = await Promise.all([
-        supabase.from("journeys").select("*").in("status", ["aberta", "em_retorno"]),
-        supabase.from("vehicles").select("id, plate"),
-        supabase.from("employees").select("id, name"),
-        supabase.from("products").select("*").eq("active", true).order("name"),
-        supabase.from("container_types").select("*").eq("active", true).order("name"),
-        supabase.from("customers").select("*").eq("active", true).order("name"),
-        supabase.from("product_prices").select("product_id, price, valid_to").is("valid_to", null),
-      ]);
+      const [{ data: j }, { data: v }, { data: e }, { data: allDrivers }, { data: pr }, { data: ct }, { data: cu }, { data: prices }] =
+        await Promise.all([
+          supabase.from("journeys").select("*").in("status", ["aberta", "em_retorno"]),
+          supabase.from("vehicles").select("id, plate"),
+          supabase.from("employees").select("id, name"),
+          supabase.from("employees").select("id, name").eq("role", "entregador").eq("active", true).order("name"),
+          supabase.from("products").select("*").eq("active", true).order("name"),
+          supabase.from("container_types").select("*").eq("active", true).order("name"),
+          supabase.from("customers").select("*").eq("active", true).order("name"),
+          supabase.from("product_prices").select("product_id, price, valid_to").is("valid_to", null),
+        ]);
       const vehicleMap = new Map(((v as Pick<Vehicle, "id" | "plate">[]) ?? []).map((x) => [x.id, x.plate]));
       const employeeMap = new Map(((e as Pick<Employee, "id" | "name">[]) ?? []).map((x) => [x.id, x.name]));
+      const activeJourneys = (j as Journey[]) ?? [];
       setJourneys(
-        ((j as Journey[]) ?? []).map((x) => ({
+        activeJourneys.map((x) => ({
           id: x.id,
-          label: `${employeeMap.get(x.driver_employee_id) ?? "Entregador"} — ${vehicleMap.get(x.vehicle_id) ?? "Veículo"}`,
+          label: `${employeeMap.get(x.driver_employee_id) ?? "Entregador"} — ${x.vehicle_id ? vehicleMap.get(x.vehicle_id) ?? "Veículo" : "—"}`,
         }))
       );
+      const driversWithJourney = new Set(activeJourneys.map((x) => x.driver_employee_id));
+      setDrivers((allDrivers ?? []).filter((d) => !driversWithJourney.has(d.id)));
       const priceMap = new Map((prices ?? []).map((p) => [p.product_id, Number(p.price)]));
       setProducts(((pr as Product[]) ?? []).map((p) => ({ ...p, current_price: priceMap.get(p.id) })));
       setContainerTypes((ct as ContainerType[]) ?? []);
@@ -297,7 +314,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   }, []);
 
   function addRow() {
-    setRows([...rows, { productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
+    setRows([...rows, { productId: "", quantity: "", unitPrice: "" }]);
   }
   function removeRow(i: number) {
     setRows(rows.filter((_, idx) => idx !== i));
@@ -312,7 +329,6 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       // Preço unitário vem sempre da tabela vigente — o campo fica fechado para edição
       // (o vendedor não manipula o preço, só a forma/valor de recebimento).
       unitPrice: product?.current_price != null ? String(product.current_price) : "",
-      containerTypeId: product?.requires_container && product.container_type_id ? product.container_type_id : rows[i].containerTypeId,
     });
   }
   function handleCustomerChange(id: string) {
@@ -321,10 +337,20 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     if (customer) setAddress(customer.address ?? "");
   }
 
+  function addContainerRow() {
+    setContainerRows([...containerRows, { containerTypeId: "", quantity: "" }]);
+  }
+  function removeContainerRow(i: number) {
+    setContainerRows(containerRows.filter((_, idx) => idx !== i));
+  }
+  function updateContainerRow(i: number, patch: Partial<(typeof containerRows)[number]>) {
+    setContainerRows(containerRows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  }
+
   async function handleSubmit() {
     setError(null);
-    if (!journeyId) {
-      setError("Selecione a jornada (entregador/veículo) que vai atender esta venda.");
+    if (!target) {
+      setError("Selecione a jornada ativa que vai atender esta venda, ou um entregador para colocar na fila.");
       return;
     }
     const validRows = rows.filter((r) => r.productId && r.quantity);
@@ -332,17 +358,33 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       setError("Adicione ao menos um item.");
       return;
     }
-    if (validRows.some((r) => Number(r.containersCollected || 0) > 0 && !r.containerTypeId)) {
-      setError("Selecione o tipo do casco recolhido (útil ou não útil) para lançar corretamente no estoque.");
+    const validContainerRows = containerRows.filter((r) => r.containerTypeId && r.quantity);
+
+    if (isQueued) {
+      if (!customerId) {
+        setError("Para colocar na fila é preciso um cliente cadastrado (é para ele que a entrega vai, quando o entregador abrir a jornada).");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const driverId = target.slice("driver:".length);
+        await queueOrderForDriver(
+          driverId,
+          customerId,
+          validRows.map((r) => ({ product_id: r.productId, quantity: Number(r.quantity), unit_price: Number(r.unitPrice || 0) }))
+        );
+        onSaved();
+      } catch (e) {
+        setError(extractErrorCode((e as Error).message).text);
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
-    const items: (JourneyItemInput & { unit_price: number })[] = validRows.map((r) => ({
-      product_id: r.productId,
-      quantity: Number(r.quantity),
-      unit_price: Number(r.unitPrice || 0),
-      container_type_id: r.containersCollected && Number(r.containersCollected) > 0 ? r.containerTypeId || null : null,
-      containers_collected: Number(r.containersCollected || 0),
-    }));
+
+    const journeyId = target.slice("journey:".length);
+    const items = validRows.map((r) => ({ product_id: r.productId, quantity: Number(r.quantity), unit_price: Number(r.unitPrice || 0) }));
+    const containerItems = validContainerRows.map((r) => ({ container_type_id: r.containerTypeId, quantity: Number(r.quantity) }));
     const payment: PaymentInput = {
       method,
       amount: Number(amount || 0),
@@ -352,7 +394,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
     setSubmitting(true);
     try {
-      await journeyApi.registerSpotSale(journeyId, customerId || null, walkInName || null, address, items, payment);
+      await journeyApi.registerSpotSale(journeyId, customerId || null, walkInName || null, address, items, containerItems, payment);
       onSaved();
     } catch (e) {
       setError(extractErrorCode((e as Error).message).text);
@@ -373,27 +415,44 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
         <div className="space-y-4">
           <div>
-            <label className="label">Jornada (entregador/veículo em rota)</label>
-            <select className="input" value={journeyId} onChange={(e) => setJourneyId(e.target.value)}>
+            <label className="label">Quem atende</label>
+            <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Selecione…</option>
-              {journeys.map((j) => (
-                <option key={j.id} value={j.id}>
-                  {j.label}
-                </option>
-              ))}
+              {journeys.length > 0 && (
+                <optgroup label="Jornada ativa (entrega agora)">
+                  {journeys.map((j) => (
+                    <option key={j.id} value={`journey:${j.id}`}>
+                      {j.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {drivers.length > 0 && (
+                <optgroup label="Sem jornada ativa (colocar na fila)">
+                  {drivers.map((d) => (
+                    <option key={d.id} value={`driver:${d.id}`}>
+                      {d.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
-            {journeys.length === 0 && (
-              <p className="text-[11.5px] text-amber-700 mt-1.5">
-                Nenhuma jornada ativa no momento — a venda avulsa precisa de um entregador em rota (RN-017).
+            {isQueued && (
+              <p className="text-[11.5px] text-navy mt-1.5 bg-navy-light/60 rounded-lg px-2.5 py-1.5">
+                Esse entregador não está em rota agora — o pedido fica pendente e é atribuído automaticamente assim
+                que ele abrir a jornada.
               </p>
+            )}
+            {journeys.length === 0 && drivers.length === 0 && (
+              <p className="text-[11.5px] text-amber-700 mt-1.5">Nenhum entregador ativo cadastrado.</p>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="label">Cliente cadastrado (opcional)</label>
+              <label className="label">Cliente cadastrado{isQueued ? "" : " (opcional)"}</label>
               <select className="input" value={customerId} onChange={(e) => handleCustomerChange(e.target.value)}>
-                <option value="">— Consumidor eventual —</option>
+                <option value="">{isQueued ? "Selecione…" : "— Consumidor eventual —"}</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -401,7 +460,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 ))}
               </select>
             </div>
-            {!customerId && (
+            {!customerId && !isQueued && (
               <div>
                 <label className="label">Nome (consumidor eventual)</label>
                 <input className="input" value={walkInName} onChange={(e) => setWalkInName(e.target.value)} />
@@ -413,10 +472,12 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 <input className="input bg-slate-50 text-slate-500" value={selectedCustomer.document ?? "—"} disabled readOnly />
               </div>
             )}
-            <div className={selectedCustomer ? "" : "sm:col-span-2"}>
-              <label className="label">Endereço</label>
-              <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
-            </div>
+            {!isQueued && (
+              <div className={selectedCustomer ? "" : "sm:col-span-2"}>
+                <label className="label">Endereço</label>
+                <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -452,67 +513,68 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </button>
           </div>
 
-          {rows.some((r) => r.productId) && (
+          {!isQueued && (
             <div className="space-y-2 pt-4 border-t border-slate-100">
-              <label className="label mb-0">Cascos recolhidos do cliente (opcional)</label>
-              {rows.map((r, i) => {
-                if (!r.productId) return null;
-                const productName = products.find((p) => p.id === r.productId)?.name ?? `Item ${i + 1}`;
-                return (
-                  <div key={i} className="flex flex-wrap items-end gap-2">
-                    <span className="text-[12.5px] text-slate-500 min-w-[140px]">{productName}</span>
-                    <div className="w-32">
-                      <label className="label text-[11px]">Cascos recolhidos</label>
-                      <input
-                        className="input"
-                        type="number"
-                        value={r.containersCollected}
-                        onChange={(e) => updateRow(i, { containersCollected: e.target.value })}
-                      />
-                    </div>
-                    <div className="w-44">
-                      <label className="label text-[11px]">Tipo do casco</label>
-                      <select
-                        className="input"
-                        value={r.containerTypeId}
-                        onChange={(e) => updateRow(i, { containerTypeId: e.target.value })}
-                        disabled={!r.containersCollected || Number(r.containersCollected) <= 0}
-                      >
-                        <option value="">Selecione…</option>
-                        {containerTypes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                            {c.classification === "nao_util" ? " (não útil)" : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+              <label className="label mb-0">Cascos recolhidos do cliente (úteis e/ou não úteis)</label>
+              {containerRows.map((r, i) => (
+                <div key={i} className="flex flex-wrap items-end gap-2">
+                  <div className="flex-1 min-w-[160px]">
+                    <label className="label text-[11px]">Tipo do casco</label>
+                    <select className="input" value={r.containerTypeId} onChange={(e) => updateContainerRow(i, { containerTypeId: e.target.value })}>
+                      <option value="">Selecione…</option>
+                      {containerTypes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                          {c.classification === "nao_util" ? " (não útil)" : ""}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                );
-              })}
+                  <div className="w-24">
+                    <label className="label text-[11px]">Quantidade</label>
+                    <input className="input" type="number" value={r.quantity} onChange={(e) => updateContainerRow(i, { quantity: e.target.value })} />
+                  </div>
+                  <button type="button" className="btn-ghost px-2.5" onClick={() => removeContainerRow(i)} aria-label="Remover casco">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="btn-ghost" onClick={addContainerRow}>
+                <Plus size={14} /> Adicionar casco
+              </button>
+              {missingUnits > 0 && (
+                <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-1.5">
+                  Faltam {missingUnits} casco(s) para bater com a quantidade vendida — cobrança de R${" "}
+                  {depositCharge.toFixed(2)} adicionada ao total do pedido.
+                </p>
+              )}
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
-            <div>
-              <label className="label">Forma de pagamento</label>
-              <select className="input" value={method} onChange={(e) => setMethod(e.target.value as PaymentInput["method"])}>
-                <option value="dinheiro">Dinheiro</option>
-                <option value="pix">Pix</option>
-                <option value="cartao">Cartão</option>
-                <option value="fiado">Fiado</option>
-              </select>
+          {!isQueued && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
+              <div>
+                <label className="label">Forma de pagamento</label>
+                <select className="input" value={method} onChange={(e) => setMethod(e.target.value as PaymentInput["method"])}>
+                  <option value="dinheiro">Dinheiro</option>
+                  <option value="pix">Pix</option>
+                  <option value="cartao">Cartão</option>
+                  <option value="fiado">Fiado</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">
+                  Valor total do pedido (R$){depositCharge > 0 ? ` — inclui R$${depositCharge.toFixed(2)} de casco` : ""}
+                </label>
+                <input className="input bg-slate-50 text-slate-500" value={total.toFixed(2)} disabled readOnly />
+              </div>
+              <div>
+                <label className="label">Valor recebido (R$)</label>
+                <input className="input" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </div>
             </div>
-            <div>
-              <label className="label">Valor total do pedido (R$)</label>
-              <input className="input bg-slate-50 text-slate-500" value={total.toFixed(2)} disabled readOnly />
-            </div>
-            <div>
-              <label className="label">Valor recebido (R$)</label>
-              <input className="input" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </div>
-          </div>
-          {amount !== "" && Number(amount) !== total && (
+          )}
+          {!isQueued && amount !== "" && Number(amount) !== total && (
             <div>
               <label className="label">Motivo da divergência (obrigatório)</label>
               <input className="input" value={divergenceReason} onChange={(e) => setDivergenceReason(e.target.value)} />
@@ -524,7 +586,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
         <div className="flex gap-2.5 mt-6">
           <button className="btn-primary" disabled={submitting} onClick={handleSubmit}>
-            {submitting ? "Salvando…" : "Confirmar venda"}
+            {submitting ? "Salvando…" : isQueued ? "Colocar na fila" : "Confirmar venda"}
           </button>
           <button className="btn-ghost" onClick={onClose}>
             Cancelar
