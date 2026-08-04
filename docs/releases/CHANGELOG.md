@@ -91,13 +91,34 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     desvio) aparece e fica sinalizada.
   - Ao selecionar um cliente cadastrado, endereço e documento são
     preenchidos automaticamente a partir do cadastro.
+- **Casco por tipo, fila de pedido e fila de jornada (2026-08-03):**
+  - Devolução de casco deixa de ser um campo por item vendido e passa a ser
+    uma lista própria (útil e/ou não útil, quantos tipos forem necessários)
+    tanto em Vendas quanto em Jornada. Se a soma dos cascos devolvidos for
+    menor que o volume de itens vendidos, a diferença é cobrada
+    automaticamente pelo valor do casco do produto (`container_deposit_price`,
+    novo campo em Produtos) e somada ao valor total do pedido
+    (`0018_container_deposit_and_returns.sql`).
+  - Vendas: quando não há jornada ativa para atender, o vendedor pode colocar
+    o pedido na fila de um entregador específico (exige cliente cadastrado) —
+    fica pendente e é atribuído automaticamente assim que ele abrir a jornada
+    (`0019_order_driver_queue.sql`).
+  - Jornada (entregador): ao abrir a jornada, pedidos que já estavam na fila
+    aparecem como "Pedidos atribuídos" com um botão "Entregar" que pré-carrega
+    cliente, endereço e itens no formulário de entrega.
+  - Jornada (back-office): pode criar uma jornada "na fila" para um
+    entregador sem veículo definido ainda — ele escolhe o veículo e assume
+    essa mesma jornada (não cria uma segunda) ao abrir a própria jornada; só é
+    permitido se ele não tiver jornada aberta, em retorno ou já na fila
+    (`0020_journey_queue.sql`).
+  - Jornada (back-office): alerta quando alguma jornada aberta/em retorno não
+    foi finalizada no mesmo dia em que começou — jornadas devem ser sempre
+    fechadas no dia.
 
 ### Known gaps (fora desta versão)
 
 - Dashboard ainda usa dados de demonstração (`src/data/mock.ts`); Vendas já foi
   ligada ao banco (entregas, vendas avulsas e pagamentos reais).
-- Pedidos/distribuição (UC-003) têm apenas o schema; a UI de atribuição de pedido a
-  jornada ainda não foi construída — entrega e venda avulsa funcionam sem pedido prévio.
 - App mobile nativo do entregador não existe ainda — o fluxo de jornada roda na web,
   responsivo, reaproveitando a mesma API do Supabase.
 - Recuperação de senha self-service (esqueci minha senha) não existe — hoje é sempre
