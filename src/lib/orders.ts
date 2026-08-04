@@ -5,7 +5,7 @@ export interface OrderItemInput {
   quantity: number;
 }
 
-/** Fina camada sobre create_order_for_driver (0021_unified_order_for_driver.sql) —
+/** Fina camada sobre create_order_for_driver (0022_unified_order_for_driver.sql) —
  * registra uma venda contra um entregador específico. O servidor decide sozinho se
  * ela vai direto para a jornada ativa dele (status 'atribuido') ou fica pendente até
  * ele abrir jornada (status 'pendente', RF-DIS-001) — nunca bloqueia por falta de

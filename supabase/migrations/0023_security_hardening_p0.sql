@@ -1,4 +1,4 @@
--- 0022_security_hardening_p0.sql
+-- 0023_security_hardening_p0.sql
 -- Correções P0 da auditoria de segurança de 2026-08-03
 -- (docs/reviews/auditoria-implementacao-2026-08-03.md):
 --

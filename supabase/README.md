@@ -8,7 +8,9 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 1. Crie o projeto no [Supabase Dashboard](https://supabase.com/dashboard) com o
    nome correspondente ao ambiente (`docs/governance/environment-strategy.md`).
 2. Abra **SQL Editor** no projeto e rode cada arquivo de `migrations/`, em
-   ordem numérica (`0001_...` até `0022_...`), colando o conteúdo e executando.
+   ordem numérica (`0001_...` até `0023_...`), colando o conteúdo e executando
+   um de cada vez (não cole vários arquivos juntos — ver nota sobre 0020/0021
+   abaixo).
    Alternativa: instale a [Supabase CLI](https://supabase.com/docs/guides/cli),
    rode `supabase link --project-ref <ref>` e depois `supabase db push`.
 3. Copie a URL e a `anon key` do projeto (Project Settings → API) para
@@ -65,9 +67,17 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 | `0017_atendente_vendedor_vendas.sql` | RLS e `register_spot_sale` habilitando atendente_vendedor a lançar vendas |
 | `0018_container_deposit_and_returns.sql` | `products.container_deposit_price`; devolução de casco vira lista própria (`delivery_container_items`/`spot_sale_container_items`), podendo misturar útil e não útil na mesma entrega/venda; `complete_delivery`/`register_spot_sale` recebem `p_container_items` separado |
 | `0019_order_driver_queue.sql` | `orders.preferred_driver_employee_id` + RPC `queue_order_for_driver`: coloca um pedido na fila de um entregador sem jornada ativa |
-| `0020_journey_queue.sql` | Status `fila` em jornada (sem veículo); RPC `queue_journey_for_driver`; `open_journey` passa a assumir a jornada em fila e atribuir os pedidos pendentes do entregador |
-| `0021_unified_order_for_driver.sql` | `orders.delivery_address`; `queue_order_for_driver` é substituída por `create_order_for_driver` — decide sozinha se o pedido vai direto para a jornada ativa do entregador ou fica pendente, nunca bloqueia a venda; preço vem sempre do preço vigente no servidor |
-| `0022_security_hardening_p0.sql` | Correções P0 da auditoria de segurança: revoga RLS de self-update em `user_profiles` (C-01) e escrita direta nas tabelas operacionais críticas (C-02); trava por `pg_advisory_xact_lock` + índice único de estorno contra saldo negativo/estorno duplicado sob concorrência (C-03/A-02); `idempotency_keys` + parâmetro de idempotência em `load_vehicle`/`complete_delivery`/`register_spot_sale`/`register_purchase`/`create_order_for_driver` (A-01); `register_spot_sale` passa a usar preço vigente do servidor (A-03) |
+| `0020_journey_queue.sql` | Status `fila` em jornada (sem veículo) e colunas que passam a aceitar nulo — só schema, sem usar o valor novo do enum na mesma transação (ver nota abaixo) |
+| `0021_journey_queue_rpc.sql` | Continuação de 0020: índice `journeys_one_open_per_driver` incluindo `'fila'`, RPC `queue_journey_for_driver`, `open_journey` passa a assumir a jornada em fila e atribuir os pedidos pendentes do entregador — **precisa rodar depois de 0020 já commitado** |
+| `0022_unified_order_for_driver.sql` | `orders.delivery_address`; `queue_order_for_driver` é substituída por `create_order_for_driver` — decide sozinha se o pedido vai direto para a jornada ativa do entregador ou fica pendente, nunca bloqueia a venda; preço vem sempre do preço vigente no servidor |
+| `0023_security_hardening_p0.sql` | Correções P0 da auditoria de segurança: revoga RLS de self-update em `user_profiles` (C-01) e escrita direta nas tabelas operacionais críticas (C-02); trava por `pg_advisory_xact_lock` + índice único de estorno contra saldo negativo/estorno duplicado sob concorrência (C-03/A-02); `idempotency_keys` + parâmetro de idempotência em `load_vehicle`/`complete_delivery`/`register_spot_sale`/`register_purchase`/`create_order_for_driver` (A-01); `register_spot_sale` passa a usar preço vigente do servidor (A-03) |
+
+**Atenção ao aplicar 0020/0021:** `ALTER TYPE ... ADD VALUE` não pode ser usado
+na mesma transação em que o valor novo é referenciado por algo que o Postgres
+precisa avaliar imediatamente (ex.: predicado de índice) — dá erro "unsafe use
+of new value". Por isso 0020 e 0021 são dois arquivos separados: cole e rode o
+0020 sozinho no SQL Editor, confirme que terminou sem erro, e só então cole e
+rode o 0021.
 
 ## Edge Functions
 
@@ -79,7 +89,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 
 As políticas em `0009_rls_policies.sql` são o baseline da v1 — cobrem os
 papéis definidos em `docs/functional/01-product-vision-and-mvp.md`.
-`0022_security_hardening_p0.sql` fechou os achados críticos de uma auditoria
+`0023_security_hardening_p0.sql` fechou os achados críticos de uma auditoria
 de segurança (`docs/reviews/auditoria-implementacao-2026-08-03.md`): escrita
 direta nas tabelas operacionais críticas agora é bloqueada por RLS — todo
 comando passa a ser possível só pelas RPCs `SECURITY DEFINER`. Os itens P1/P2

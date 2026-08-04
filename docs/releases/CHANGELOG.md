@@ -110,7 +110,8 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     entregador sem veículo definido ainda — ele escolhe o veículo e assume
     essa mesma jornada (não cria uma segunda) ao abrir a própria jornada; só é
     permitido se ele não tiver jornada aberta, em retorno ou já na fila
-    (`0020_journey_queue.sql`).
+    (`0020_journey_queue.sql` + `0021_journey_queue_rpc.sql` — separados por
+    uma limitação do Postgres, ver `supabase/README.md`).
   - Jornada (back-office): alerta quando alguma jornada aberta/em retorno não
     foi finalizada no mesmo dia em que começou — jornadas devem ser sempre
     fechadas no dia.
@@ -121,7 +122,7 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     um entregador — o servidor decide sozinho se ela vai direto para a
     jornada dele (se estiver em rota) ou fica pendente até ele abrir jornada.
     `queue_order_for_driver` foi substituída por `create_order_for_driver`
-    (`0021_unified_order_for_driver.sql`).
+    (`0022_unified_order_for_driver.sql`).
   - Pagamento e cascos deixam de ser coletados em "Adicionar venda" — só são
     confirmados pelo entregador na entrega, no app (RN-033). O modal mostra
     apenas um valor estimado, informativo.
@@ -163,7 +164,7 @@ Formato baseado em Keep a Changelog e versões em SemVer.
   - **A-03:** `register_spot_sale` deixa de aceitar `unit_price` do cliente —
     busca o preço vigente no servidor, mesmo padrão já adotado em
     `create_order_for_driver` (RN-032).
-  - Tudo em `0022_security_hardening_p0.sql`.
+  - Tudo em `0023_security_hardening_p0.sql`.
   - **Gaps que ficam para uma frente dedicada** (P1/P2 do plano de correção da
     auditoria, não cobertos nesta rodada): suíte de testes automatizados de
     RLS/concorrência/idempotência e CI (A-06); rate limit/anti-enumeração no
@@ -173,6 +174,15 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     de flags informadas; correlação ponta a ponta na auditoria; contrato
     `/api/v1` formal; code splitting/bundle; acessibilidade; backup/restore e
     LGPD.
+- **Correção: 0020_journey_queue.sql falhava ao aplicar (2026-08-03):**
+  `ALTER TYPE ... ADD VALUE` não pode ser usado na mesma transação em que o
+  valor novo é referenciado por algo avaliado imediatamente (o predicado do
+  índice `journeys_one_open_per_driver`, que passou a incluir `'fila'`) —
+  Postgres recusa com "unsafe use of new value". Migração dividida em
+  `0020_journey_queue.sql` (só o enum e as colunas) e
+  `0021_journey_queue_rpc.sql` (índice e funções, roda depois do 0020
+  commitado). `0021_unified_order_for_driver.sql` e
+  `0022_security_hardening_p0.sql` viraram `0022_` e `0023_` por causa disso.
 
 ### Known gaps (fora desta versão)
 

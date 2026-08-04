@@ -1,4 +1,4 @@
--- 0021_unified_order_for_driver.sql
+-- 0022_unified_order_for_driver.sql
 -- Correções de uso real (2026-08-03):
 --
 -- 1) "Adicionar venda" (atendente/back-office) nunca deve bloquear a operação: hoje
@@ -60,7 +60,7 @@ begin
   -- Se o entregador já está em rota, o pedido nasce atribuído direto a essa jornada
   -- e aparece para ele em "Pedidos atribuídos" (Jornada); senão fica pendente até
   -- ele abrir jornada, quando é atribuído automaticamente (ver open_journey em
-  -- 0020_journey_queue.sql). A venda nunca é rejeitada por falta de jornada.
+  -- 0021_journey_queue_rpc.sql). A venda nunca é rejeitada por falta de jornada.
   select id into v_active_journey_id from journeys
   where driver_employee_id = p_driver_employee_id and status in ('aberta', 'em_retorno')
   limit 1;

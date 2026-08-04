@@ -2,7 +2,7 @@
 -- Fila de pedido para um entregador específico (RF-DIS-001): quando não há jornada
 -- ativa, atendente/back-office ainda pode registrar a venda contra o entregador —
 -- fica pendente em `orders` até ele abrir jornada, e é atribuída automaticamente
--- nesse momento (ver open_journey em 0020_journey_queue.sql).
+-- nesse momento (ver open_journey em 0021_journey_queue_rpc.sql).
 
 alter table orders add column if not exists preferred_driver_employee_id uuid references employees(id);
 
