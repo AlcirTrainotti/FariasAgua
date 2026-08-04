@@ -75,6 +75,22 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     dados reais de entregas/vendas avulsas/pagamentos em vez do mock. RLS e
     `register_spot_sale` ajustados para o papel atendente_vendedor
     (`0017_atendente_vendedor_vendas.sql`).
+- **Reforço anti-desvio nos formulários de venda/entrega (2026-08-03):**
+  - Cascos recolhidos passam a ficar numa seção própria, depois da lista de
+    itens (antes vinham espremidos na mesma linha do produto, sem rótulo
+    visível, gerando confusão sobre o que cada campo era).
+  - Preço unitário vem sempre da tabela vigente e fica fechado para edição —
+    o vendedor/entregador não digita mais o preço à mão. Aplicado tanto no
+    modal "Adicionar venda" (Vendas) quanto no registro de entrega/venda
+    avulsa pelo entregador (Jornada).
+  - "Valor esperado" virou "Valor total do pedido": calculado automaticamente
+    (quantidade × preço de tabela) e fechado para edição — deixa de ser um
+    número que a pessoa digita.
+  - "Valor recebido" vem pré-carregado com o mesmo valor do total, mas
+    continua editável — é ajustando esse campo que a divergência (possível
+    desvio) aparece e fica sinalizada.
+  - Ao selecionar um cliente cadastrado, endereço e documento são
+    preenchidos automaticamente a partir do cadastro.
 
 ### Known gaps (fora desta versão)
 

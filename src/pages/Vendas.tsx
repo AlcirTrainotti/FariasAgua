@@ -257,10 +257,18 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   >([{ productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
   const [method, setMethod] = useState<PaymentInput["method"]>("dinheiro");
   const [amount, setAmount] = useState("");
-  const [amountExpected, setAmountExpected] = useState("");
   const [divergenceReason, setDivergenceReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
+  const total = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unitPrice) || 0), 0);
+
+  // Valor recebido vem pré-carregado com o total do pedido, mas o vendedor pode
+  // ajustar (é assim que uma divergência de pagamento é detectada e sinalizada).
+  useEffect(() => {
+    setAmount(total > 0 ? total.toFixed(2) : "");
+  }, [total]);
 
   useEffect(() => {
     (async () => {
@@ -301,9 +309,16 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     const product = products.find((p) => p.id === productId);
     updateRow(i, {
       productId,
-      unitPrice: product?.current_price != null ? String(product.current_price) : rows[i].unitPrice,
+      // Preço unitário vem sempre da tabela vigente — o campo fica fechado para edição
+      // (o vendedor não manipula o preço, só a forma/valor de recebimento).
+      unitPrice: product?.current_price != null ? String(product.current_price) : "",
       containerTypeId: product?.requires_container && product.container_type_id ? product.container_type_id : rows[i].containerTypeId,
     });
+  }
+  function handleCustomerChange(id: string) {
+    setCustomerId(id);
+    const customer = customers.find((c) => c.id === id);
+    if (customer) setAddress(customer.address ?? "");
   }
 
   async function handleSubmit() {
@@ -331,7 +346,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     const payment: PaymentInput = {
       method,
       amount: Number(amount || 0),
-      amount_expected: Number(amountExpected || amount || 0),
+      amount_expected: total,
       divergence_reason: divergenceReason || undefined,
     };
 
@@ -377,7 +392,7 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label">Cliente cadastrado (opcional)</label>
-              <select className="input" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+              <select className="input" value={customerId} onChange={(e) => handleCustomerChange(e.target.value)}>
                 <option value="">— Consumidor eventual —</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -392,7 +407,13 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 <input className="input" value={walkInName} onChange={(e) => setWalkInName(e.target.value)} />
               </div>
             )}
-            <div className="sm:col-span-2">
+            {selectedCustomer && (
+              <div>
+                <label className="label">Documento</label>
+                <input className="input bg-slate-50 text-slate-500" value={selectedCustomer.document ?? "—"} disabled readOnly />
+              </div>
+            )}
+            <div className={selectedCustomer ? "" : "sm:col-span-2"}>
               <label className="label">Endereço</label>
               <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>
@@ -402,43 +423,25 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             <label className="label mb-0">Itens</label>
             {rows.map((r, i) => (
               <div key={i} className="flex flex-wrap items-end gap-2">
-                <select className="input flex-1 min-w-[160px]" value={r.productId} onChange={(e) => handleProductChange(i, e.target.value)}>
-                  <option value="">Produto…</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <input className="input w-20" type="number" placeholder="Qtd." value={r.quantity} onChange={(e) => updateRow(i, { quantity: e.target.value })} />
-                <input
-                  className="input w-24"
-                  type="number"
-                  placeholder="Preço un."
-                  value={r.unitPrice}
-                  onChange={(e) => updateRow(i, { unitPrice: e.target.value })}
-                />
-                <input
-                  className="input w-28"
-                  type="number"
-                  placeholder="Cascos recolhidos"
-                  value={r.containersCollected}
-                  onChange={(e) => updateRow(i, { containersCollected: e.target.value })}
-                />
-                <select
-                  className="input w-36"
-                  value={r.containerTypeId}
-                  onChange={(e) => updateRow(i, { containerTypeId: e.target.value })}
-                  disabled={!r.containersCollected || Number(r.containersCollected) <= 0}
-                >
-                  <option value="">Tipo do casco…</option>
-                  {containerTypes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                      {c.classification === "nao_util" ? " (não útil)" : ""}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex-1 min-w-[160px]">
+                  <label className="label text-[11px]">Produto</label>
+                  <select className="input" value={r.productId} onChange={(e) => handleProductChange(i, e.target.value)}>
+                    <option value="">Selecione…</option>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="w-20">
+                  <label className="label text-[11px]">Quantidade</label>
+                  <input className="input" type="number" value={r.quantity} onChange={(e) => updateRow(i, { quantity: e.target.value })} />
+                </div>
+                <div className="w-28">
+                  <label className="label text-[11px]">Preço unitário (R$)</label>
+                  <input className="input bg-slate-50 text-slate-500" type="number" value={r.unitPrice} disabled readOnly />
+                </div>
                 <button type="button" className="btn-ghost px-2.5" onClick={() => removeRow(i)} aria-label="Remover item">
                   <Trash2 size={15} />
                 </button>
@@ -449,7 +452,48 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {rows.some((r) => r.productId) && (
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <label className="label mb-0">Cascos recolhidos do cliente (opcional)</label>
+              {rows.map((r, i) => {
+                if (!r.productId) return null;
+                const productName = products.find((p) => p.id === r.productId)?.name ?? `Item ${i + 1}`;
+                return (
+                  <div key={i} className="flex flex-wrap items-end gap-2">
+                    <span className="text-[12.5px] text-slate-500 min-w-[140px]">{productName}</span>
+                    <div className="w-32">
+                      <label className="label text-[11px]">Cascos recolhidos</label>
+                      <input
+                        className="input"
+                        type="number"
+                        value={r.containersCollected}
+                        onChange={(e) => updateRow(i, { containersCollected: e.target.value })}
+                      />
+                    </div>
+                    <div className="w-44">
+                      <label className="label text-[11px]">Tipo do casco</label>
+                      <select
+                        className="input"
+                        value={r.containerTypeId}
+                        onChange={(e) => updateRow(i, { containerTypeId: e.target.value })}
+                        disabled={!r.containersCollected || Number(r.containersCollected) <= 0}
+                      >
+                        <option value="">Selecione…</option>
+                        {containerTypes.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                            {c.classification === "nao_util" ? " (não útil)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
             <div>
               <label className="label">Forma de pagamento</label>
               <select className="input" value={method} onChange={(e) => setMethod(e.target.value as PaymentInput["method"])}>
@@ -460,15 +504,15 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               </select>
             </div>
             <div>
-              <label className="label">Valor esperado (R$)</label>
-              <input className="input" type="number" value={amountExpected} onChange={(e) => setAmountExpected(e.target.value)} />
+              <label className="label">Valor total do pedido (R$)</label>
+              <input className="input bg-slate-50 text-slate-500" value={total.toFixed(2)} disabled readOnly />
             </div>
             <div>
               <label className="label">Valor recebido (R$)</label>
               <input className="input" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
           </div>
-          {amount && amountExpected && Number(amount) !== Number(amountExpected) && (
+          {amount !== "" && Number(amount) !== total && (
             <div>
               <label className="label">Motivo da divergência (obrigatório)</label>
               <input className="input" value={divergenceReason} onChange={(e) => setDivergenceReason(e.target.value)} />
