@@ -136,6 +136,7 @@ function NewProductModal({
   const [volume, setVolume] = useState("");
   const [requiresContainer, setRequiresContainer] = useState(false);
   const [containerTypeId, setContainerTypeId] = useState("");
+  const [containerDepositPrice, setContainerDepositPrice] = useState("");
   const [price, setPrice] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -171,6 +172,7 @@ function NewProductModal({
         volume_l: volume ? Number(volume) : null,
         requires_container: requiresContainer,
         container_type_id: requiresContainer && containerTypeId ? containerTypeId : null,
+        container_deposit_price: requiresContainer && containerDepositPrice ? Number(containerDepositPrice) : null,
         photo_url: photoUrl,
       })
       .select()
@@ -256,17 +258,29 @@ function NewProductModal({
             </select>
           </div>
           {requiresContainer && (
-            <div className="sm:col-span-2">
-              <label className="label">Tipo de casco</label>
-              <select className="input" value={containerTypeId} onChange={(e) => setContainerTypeId(e.target.value)}>
-                <option value="">Selecione…</option>
-                {containerTypes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <>
+              <div>
+                <label className="label">Tipo de casco</label>
+                <select className="input" value={containerTypeId} onChange={(e) => setContainerTypeId(e.target.value)}>
+                  <option value="">Selecione…</option>
+                  {containerTypes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Valor do casco (R$)</label>
+                <input
+                  className="input"
+                  type="number"
+                  placeholder="Cobrado se não for devolvido"
+                  value={containerDepositPrice}
+                  onChange={(e) => setContainerDepositPrice(e.target.value)}
+                />
+              </div>
+            </>
           )}
         </div>
 
@@ -296,6 +310,9 @@ function EditProductModal({
   const [volume, setVolume] = useState(product.volume_l != null ? String(product.volume_l) : "");
   const [requiresContainer, setRequiresContainer] = useState(product.requires_container);
   const [containerTypeId, setContainerTypeId] = useState(product.container_type_id ?? "");
+  const [containerDepositPrice, setContainerDepositPrice] = useState(
+    product.container_deposit_price != null ? String(product.container_deposit_price) : ""
+  );
   const [price, setPrice] = useState(product.current_price != null ? String(product.current_price) : "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -332,6 +349,7 @@ function EditProductModal({
         volume_l: volume ? Number(volume) : null,
         requires_container: requiresContainer,
         container_type_id: requiresContainer && containerTypeId ? containerTypeId : null,
+        container_deposit_price: requiresContainer && containerDepositPrice ? Number(containerDepositPrice) : null,
         ...(photoUrl !== undefined ? { photo_url: photoUrl } : {}),
       })
       .eq("id", product.id);
@@ -426,17 +444,29 @@ function EditProductModal({
             </select>
           </div>
           {requiresContainer && (
-            <div className="sm:col-span-2">
-              <label className="label">Tipo de casco</label>
-              <select className="input" value={containerTypeId} onChange={(e) => setContainerTypeId(e.target.value)}>
-                <option value="">Selecione…</option>
-                {containerTypes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <>
+              <div>
+                <label className="label">Tipo de casco</label>
+                <select className="input" value={containerTypeId} onChange={(e) => setContainerTypeId(e.target.value)}>
+                  <option value="">Selecione…</option>
+                  {containerTypes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Valor do casco (R$)</label>
+                <input
+                  className="input"
+                  type="number"
+                  placeholder="Cobrado se não for devolvido"
+                  value={containerDepositPrice}
+                  onChange={(e) => setContainerDepositPrice(e.target.value)}
+                />
+              </div>
+            </>
           )}
         </div>
 
