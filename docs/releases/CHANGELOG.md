@@ -114,6 +114,27 @@ Formato baseado em Keep a Changelog e versões em SemVer.
   - Jornada (back-office): alerta quando alguma jornada aberta/em retorno não
     foi finalizada no mesmo dia em que começou — jornadas devem ser sempre
     fechadas no dia.
+- **Correções de uso real em Vendas/Jornada (2026-08-03):**
+  - **"Adicionar venda" nunca mais bloqueia:** antes era preciso escolher entre
+    "jornada ativa" ou "colocar na fila" e cada caminho tinha um formulário
+    diferente; agora é sempre a mesma venda (cliente, endereço, itens) contra
+    um entregador — o servidor decide sozinho se ela vai direto para a
+    jornada dele (se estiver em rota) ou fica pendente até ele abrir jornada.
+    `queue_order_for_driver` foi substituída por `create_order_for_driver`
+    (`0021_unified_order_for_driver.sql`).
+  - Pagamento e cascos deixam de ser coletados em "Adicionar venda" — só são
+    confirmados pelo entregador na entrega, no app (RN-033). O modal mostra
+    apenas um valor estimado, informativo.
+  - Preço unitário deixa de ser um parâmetro do pedido: `create_order_for_driver`
+    busca o preço vigente no servidor (RN-032), o cliente não envia mais
+    `unit_price`.
+  - Corrigido: endereço do cliente não estava carregando ao selecioná-lo
+    quando a venda ia para a fila. Agora o endereço sempre carrega
+    automaticamente e continua editável (`orders.delivery_address`), e esse
+    valor é o que aparece pré-carregado para o entregador confirmar a
+    entrega.
+  - Documento do cliente (CPF/CNPJ) passa a ser exibido formatado
+    (`src/lib/format.ts`) em Vendas e Jornada.
 
 ### Known gaps (fora desta versão)
 

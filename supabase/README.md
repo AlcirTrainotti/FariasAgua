@@ -8,7 +8,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 1. Crie o projeto no [Supabase Dashboard](https://supabase.com/dashboard) com o
    nome correspondente ao ambiente (`docs/governance/environment-strategy.md`).
 2. Abra **SQL Editor** no projeto e rode cada arquivo de `migrations/`, em
-   ordem numérica (`0001_...` até `0020_...`), colando o conteúdo e executando.
+   ordem numérica (`0001_...` até `0021_...`), colando o conteúdo e executando.
    Alternativa: instale a [Supabase CLI](https://supabase.com/docs/guides/cli),
    rode `supabase link --project-ref <ref>` e depois `supabase db push`.
 3. Copie a URL e a `anon key` do projeto (Project Settings → API) para
@@ -66,6 +66,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 | `0018_container_deposit_and_returns.sql` | `products.container_deposit_price`; devolução de casco vira lista própria (`delivery_container_items`/`spot_sale_container_items`), podendo misturar útil e não útil na mesma entrega/venda; `complete_delivery`/`register_spot_sale` recebem `p_container_items` separado |
 | `0019_order_driver_queue.sql` | `orders.preferred_driver_employee_id` + RPC `queue_order_for_driver`: coloca um pedido na fila de um entregador sem jornada ativa |
 | `0020_journey_queue.sql` | Status `fila` em jornada (sem veículo); RPC `queue_journey_for_driver`; `open_journey` passa a assumir a jornada em fila e atribuir os pedidos pendentes do entregador |
+| `0021_unified_order_for_driver.sql` | `orders.delivery_address`; `queue_order_for_driver` é substituída por `create_order_for_driver` — decide sozinha se o pedido vai direto para a jornada ativa do entregador ou fica pendente, nunca bloqueia a venda; preço vem sempre do preço vigente no servidor |
 
 ## Edge Functions
 

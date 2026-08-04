@@ -19,6 +19,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { journeyApi, extractErrorCode, type PaymentInput } from "@/lib/journey";
 import { computeDepositCharge } from "@/lib/deposits";
+import { formatDocument } from "@/lib/format";
 import type {
   Journey,
   Vehicle,
@@ -372,6 +373,7 @@ function ActiveJourneyPanel({ journey, onChange }: { journey: Journey; onChange:
                   <p className="text-xs text-slate-500">
                     {entry.items.length} item(ns) — {entry.items.reduce((s, i) => s + i.quantity, 0)} unidade(s)
                   </p>
+                  {entry.order.delivery_address && <p className="text-xs text-slate-400 mt-0.5">{entry.order.delivery_address}</p>}
                 </div>
                 <button className="btn-secondary" onClick={() => handleDeliverOrder(entry)}>
                   <PackageCheck size={15} /> Entregar
@@ -506,8 +508,14 @@ function SaleForm({
         const list = (data as Customer[]) ?? [];
         setCustomers(list);
         if (assignedOrder) {
-          const customer = list.find((c) => c.id === assignedOrder.order.customer_id);
-          if (customer) setAddress(customer.address ?? "");
+          // Endereço do pedido tem prioridade — foi o que o vendedor confirmou/editou
+          // na hora da venda; só cai para o cadastro do cliente se o pedido não tiver um.
+          if (assignedOrder.order.delivery_address) {
+            setAddress(assignedOrder.order.delivery_address);
+          } else {
+            const customer = list.find((c) => c.id === assignedOrder.order.customer_id);
+            if (customer) setAddress(customer.address ?? "");
+          }
         }
       });
     supabase
@@ -632,7 +640,7 @@ function SaleForm({
           {selectedCustomer && (
             <div>
               <label className="label">Documento</label>
-              <input className="input bg-slate-50 text-slate-500" value={selectedCustomer.document ?? "—"} disabled readOnly />
+              <input className="input bg-slate-50 text-slate-500" value={formatDocument(selectedCustomer.document)} disabled readOnly />
             </div>
           )}
           <div className={selectedCustomer || kind === "entrega" ? "" : "sm:col-span-2"}>

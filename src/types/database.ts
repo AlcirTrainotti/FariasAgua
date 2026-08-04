@@ -290,6 +290,7 @@ export interface Order {
   priority: number;
   assigned_journey_id: string | null;
   preferred_driver_employee_id: string | null;
+  delivery_address: string | null;
   position: number | null;
   created_at: string;
 }

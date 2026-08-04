@@ -32,9 +32,11 @@
 | RN-026 | Compra debita da base os cascos entregues ao fornecedor e credita os produtos cheios só no recebimento. | compras |
 | RN-027 | Acúmulo de cascos não úteis (Imperatriz/Life) acima de um limite parametrizável gera alerta na tela de Estoque. | cascos |
 | RN-028 | Se a soma dos cascos devolvidos numa entrega/venda avulsa for menor que o volume de itens vendidos que exigem casco, a diferença é cobrada pelo valor do casco do produto e somada ao total do pedido. | cascos/vendas |
-| RN-029 | Sem jornada ativa para um entregador, ainda é possível registrar um pedido contra ele (fila); o pedido fica pendente e é atribuído automaticamente à jornada assim que ele a abrir. | pedidos/jornada |
+| RN-029 | Registrar uma venda contra um entregador nunca é bloqueado pela ausência de jornada ativa: se ele estiver em rota, o pedido é atribuído direto à jornada; senão, fica pendente e é atribuído automaticamente assim que ele abrir jornada. | pedidos/jornada |
 | RN-030 | Uma jornada pode ser criada "na fila" (sem veículo) para um entregador; ao abrir a própria jornada ele assume essa mesma linha e só então escolhe o veículo — não cria uma segunda jornada. Só é permitida se não houver jornada aberta, em retorno ou já na fila para o entregador (estende RN-003). | jornada |
 | RN-031 | Jornadas devem ser sempre finalizadas no mesmo dia em que foram abertas. | jornada |
+| RN-032 | Preço unitário de um item vendido é sempre o preço vigente resolvido no servidor no momento do comando — nunca um valor recebido do cliente. | vendas/produtos |
+| RN-033 | Pagamento recebido e cascos devolvidos só são confirmados no momento da entrega (pelo entregador); registrar uma venda antecipadamente (fila) não coleta esses dados. | vendas/entrega |
 
 ## Padrão para novas regras
 
