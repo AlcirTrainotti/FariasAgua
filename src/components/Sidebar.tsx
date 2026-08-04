@@ -9,7 +9,6 @@ import {
   Truck,
   Users,
   LogOut,
-  Smartphone,
   X,
   Route as RouteIcon,
   CircleDot,
@@ -109,14 +108,6 @@ export default function Sidebar({
           ))}
         </nav>
 
-        <NavLink
-          to="/mobile"
-          onClick={onClose}
-          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-slate-300/80 hover:text-white hover:bg-white/5 transition-colors border border-white/10 mb-1"
-        >
-          <Smartphone size={16} />
-          Ver app do entregador
-        </NavLink>
         <button
           onClick={handleLogout}
           className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
