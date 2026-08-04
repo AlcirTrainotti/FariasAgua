@@ -20,7 +20,8 @@ export const purchasesApi = {
     baseId: string,
     invoiceNumber: string | null,
     productItems: PurchaseProductItemInput[],
-    containerItems: PurchaseContainerItemInput[]
+    containerItems: PurchaseContainerItemInput[],
+    idempotencyKey?: string
   ) {
     const { data, error } = await supabase.rpc("register_purchase", {
       p_supplier_id: supplierId,
@@ -28,6 +29,7 @@ export const purchasesApi = {
       p_invoice_number: invoiceNumber,
       p_product_items: productItems,
       p_container_items: containerItems,
+      p_idempotency_key: idempotencyKey ?? null,
     });
     if (error) throw error;
     return data as string;

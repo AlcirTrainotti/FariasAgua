@@ -31,6 +31,9 @@ export default function Compras() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receivingId, setReceivingId] = useState<string | null>(null);
+  // Gerada uma vez e trocada a cada compra registrada com sucesso — se ficar igual
+  // (retry após falha de rede), o servidor devolve a mesma compra em vez de duplicar.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: s }, { data: b }, { data: pr }, { data: ct }, { data: pci }] = await Promise.all([
@@ -95,13 +98,15 @@ export default function Compras() {
         baseId,
         invoiceNumber || null,
         validRows.map((r) => ({ product_id: r.productId, quantity: Number(r.quantity), unit_price: Number(r.unitPrice) })),
-        validContainerRows.map((r) => ({ container_type_id: r.containerTypeId, quantity: Number(r.quantity) }))
+        validContainerRows.map((r) => ({ container_type_id: r.containerTypeId, quantity: Number(r.quantity) })),
+        idempotencyKey
       );
       setSupplierId("");
       setBaseId("");
       setInvoiceNumber("");
       setRows([{ productId: "", quantity: "", unitPrice: "" }]);
       setContainerRows([{ containerTypeId: "", quantity: "" }]);
+      setIdempotencyKey(crypto.randomUUID());
       load();
     } catch (e) {
       setError(extractErrorCode((e as Error).message).text);

@@ -476,6 +476,9 @@ function SaleForm({
   const [divergenceReason, setDivergenceReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Gerada uma vez por abertura do formulário e reenviada em caso de retry — evita
+  // duplicar a entrega/venda se a resposta se perder por rede instável (RN-023).
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
   const itemsTotal = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unitPrice) || 0), 0);
@@ -586,15 +589,24 @@ function SaleForm({
           address,
           items,
           containerItems,
-          payment
+          payment,
+          idempotencyKey
         );
       } else {
         const saleItems = validRows.map((r) => ({
           product_id: r.productId,
           quantity: Number(r.quantity),
-          unit_price: Number(r.unitPrice || 0),
         }));
-        await journeyApi.registerSpotSale(journeyId, customerId || null, walkInName || null, address, saleItems, containerItems, payment);
+        await journeyApi.registerSpotSale(
+          journeyId,
+          customerId || null,
+          walkInName || null,
+          address,
+          saleItems,
+          containerItems,
+          payment,
+          idempotencyKey
+        );
       }
       onDone();
     } catch (e) {

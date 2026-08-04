@@ -255,6 +255,9 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [rows, setRows] = useState<{ productId: string; quantity: string }[]>([{ productId: "", quantity: "" }]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Gerada uma vez por abertura do modal e reenviada em caso de retry — evita
+  // duplicar o pedido se a resposta se perder por rede instável (RN-023).
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const selectedDriver = drivers.find((d) => d.id === driverId) ?? null;
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
@@ -325,7 +328,8 @@ function AddSaleModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         driverId,
         customerId,
         address,
-        validRows.map((r) => ({ product_id: r.productId, quantity: Number(r.quantity) }))
+        validRows.map((r) => ({ product_id: r.productId, quantity: Number(r.quantity) })),
+        idempotencyKey
       );
       onSaved();
     } catch (e) {

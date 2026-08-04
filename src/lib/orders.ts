@@ -15,13 +15,15 @@ export async function createOrderForDriver(
   driverEmployeeId: string,
   customerId: string,
   address: string,
-  items: OrderItemInput[]
+  items: OrderItemInput[],
+  idempotencyKey?: string
 ) {
   const { data, error } = await supabase.rpc("create_order_for_driver", {
     p_driver_employee_id: driverEmployeeId,
     p_customer_id: customerId,
     p_address: address,
     p_items: items,
+    p_idempotency_key: idempotencyKey ?? null,
   });
   if (error) throw error;
   return data as string;

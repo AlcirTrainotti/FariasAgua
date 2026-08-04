@@ -29,16 +29,20 @@ export const journeyApi = {
     return data as string;
   },
 
-  async loadVehicle(vehicleId: string, journeyId: string | null, items: JourneyItemInput[]) {
+  async loadVehicle(vehicleId: string, journeyId: string | null, items: JourneyItemInput[], idempotencyKey?: string) {
     const { data, error } = await supabase.rpc("load_vehicle", {
       p_vehicle_id: vehicleId,
       p_journey_id: journeyId,
       p_items: items,
+      p_idempotency_key: idempotencyKey ?? null,
     });
     if (error) throw error;
     return data as string;
   },
 
+  /** idempotencyKey: gerar uma vez por tentativa de envio (ex.: crypto.randomUUID()
+   * na abertura do formulário) e reenviar a MESMA chave em caso de retry — evita
+   * duplicar a entrega se a resposta se perder por rede instável (RN-023). */
   async completeDelivery(
     journeyId: string,
     customerId: string | null,
@@ -46,7 +50,8 @@ export const journeyApi = {
     address: string,
     items: JourneyItemInput[],
     containerItems: ContainerItemInput[],
-    payment: PaymentInput
+    payment: PaymentInput,
+    idempotencyKey?: string
   ) {
     const { data, error } = await supabase.rpc("complete_delivery", {
       p_journey_id: journeyId,
@@ -56,6 +61,7 @@ export const journeyApi = {
       p_items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
       p_container_items: containerItems,
       p_payment: payment,
+      p_idempotency_key: idempotencyKey ?? null,
     });
     if (error) throw error;
     return data as string;
@@ -66,18 +72,20 @@ export const journeyApi = {
     customerId: string | null,
     walkInName: string | null,
     address: string,
-    items: (JourneyItemInput & { unit_price: number })[],
+    items: JourneyItemInput[],
     containerItems: ContainerItemInput[],
-    payment: PaymentInput
+    payment: PaymentInput,
+    idempotencyKey?: string
   ) {
     const { data, error } = await supabase.rpc("register_spot_sale", {
       p_journey_id: journeyId,
       p_customer_id: customerId,
       p_walk_in_name: walkInName,
       p_address: address,
-      p_items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price })),
+      p_items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
       p_container_items: containerItems,
       p_payment: payment,
+      p_idempotency_key: idempotencyKey ?? null,
     });
     if (error) throw error;
     return data as string;

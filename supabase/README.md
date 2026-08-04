@@ -8,7 +8,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 1. Crie o projeto no [Supabase Dashboard](https://supabase.com/dashboard) com o
    nome correspondente ao ambiente (`docs/governance/environment-strategy.md`).
 2. Abra **SQL Editor** no projeto e rode cada arquivo de `migrations/`, em
-   ordem numérica (`0001_...` até `0021_...`), colando o conteúdo e executando.
+   ordem numérica (`0001_...` até `0022_...`), colando o conteúdo e executando.
    Alternativa: instale a [Supabase CLI](https://supabase.com/docs/guides/cli),
    rode `supabase link --project-ref <ref>` e depois `supabase db push`.
 3. Copie a URL e a `anon key` do projeto (Project Settings → API) para
@@ -67,6 +67,7 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 | `0019_order_driver_queue.sql` | `orders.preferred_driver_employee_id` + RPC `queue_order_for_driver`: coloca um pedido na fila de um entregador sem jornada ativa |
 | `0020_journey_queue.sql` | Status `fila` em jornada (sem veículo); RPC `queue_journey_for_driver`; `open_journey` passa a assumir a jornada em fila e atribuir os pedidos pendentes do entregador |
 | `0021_unified_order_for_driver.sql` | `orders.delivery_address`; `queue_order_for_driver` é substituída por `create_order_for_driver` — decide sozinha se o pedido vai direto para a jornada ativa do entregador ou fica pendente, nunca bloqueia a venda; preço vem sempre do preço vigente no servidor |
+| `0022_security_hardening_p0.sql` | Correções P0 da auditoria de segurança: revoga RLS de self-update em `user_profiles` (C-01) e escrita direta nas tabelas operacionais críticas (C-02); trava por `pg_advisory_xact_lock` + índice único de estorno contra saldo negativo/estorno duplicado sob concorrência (C-03/A-02); `idempotency_keys` + parâmetro de idempotência em `load_vehicle`/`complete_delivery`/`register_spot_sale`/`register_purchase`/`create_order_for_driver` (A-01); `register_spot_sale` passa a usar preço vigente do servidor (A-03) |
 
 ## Edge Functions
 
@@ -77,6 +78,13 @@ Schema completo do MVP (ver `docs/functional/`, `docs/business-rules/` e
 ## Nota sobre RLS
 
 As políticas em `0009_rls_policies.sql` são o baseline da v1 — cobrem os
-papéis definidos em `docs/functional/01-product-vision-and-mvp.md`, mas
-merecem uma revisão de segurança dedicada antes do go-live (ver
-`docs/releases/production-promotion-checklist.md`, item "Autorização/RLS").
+papéis definidos em `docs/functional/01-product-vision-and-mvp.md`.
+`0022_security_hardening_p0.sql` fechou os achados críticos de uma auditoria
+de segurança (`docs/reviews/auditoria-implementacao-2026-08-03.md`): escrita
+direta nas tabelas operacionais críticas agora é bloqueada por RLS — todo
+comando passa a ser possível só pelas RPCs `SECURITY DEFINER`. Os itens P1/P2
+dessa auditoria (testes automatizados de RLS/concorrência, CI, rate limit de
+login, reconciliação calculada de fechamento, contrato `/api/v1` formal etc.)
+ainda estão pendentes — ver o changelog e a auditoria para o plano completo
+antes do go-live (ver também `docs/releases/production-promotion-checklist.md`,
+item "Autorização/RLS").

@@ -135,6 +135,44 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     entrega.
   - Documento do cliente (CPF/CNPJ) passa a ser exibido formatado
     (`src/lib/format.ts`) em Vendas e Jornada.
+- **Correções P0 da auditoria de segurança (2026-08-03,
+  `docs/reviews/auditoria-implementacao-2026-08-03.md`):**
+  - **C-01:** removida a política de RLS que permitia a qualquer usuário
+    autenticado alterar a própria `role`, `base_id` ou `active` em
+    `user_profiles` (elevação de privilégio) — autoatendimento de perfil
+    segue só por `update_own_profile()`.
+  - **C-02:** revogada a escrita direta (contornando as RPCs) nas tabelas
+    operacionais críticas — jornadas, pedidos, entregas, vendas avulsas,
+    compras, carregamentos, fechamentos, pagamentos e movimentações de
+    estoque. Todo comando crítico passa a ser possível **só** pelas RPCs
+    `SECURITY DEFINER`, como já previa o ADR-001. Isso também fecha o A-04
+    (aprovação de fechamento só pela RPC que já valida `closed_by <>
+    approved_by`, RN-020).
+  - **C-03 / A-02:** saldo negativo sob concorrência — as RPCs que debitam
+    estoque (`load_vehicle`, `complete_delivery`, `register_spot_sale`,
+    `register_purchase`) agora travam a localização com
+    `pg_advisory_xact_lock` antes de checar/debitar saldo. Estorno duplicado
+    (`reverse_stock_movement`) passa a ser impedido por índice único parcial,
+    não só pela checagem em aplicação.
+  - **A-01:** idempotência — `load_vehicle`, `complete_delivery`,
+    `register_spot_sale`, `register_purchase` e `create_order_for_driver`
+    ganham parâmetro opcional de chave de idempotência (RN-023); o frontend
+    gera uma chave por tentativa de envio e reenvia a mesma em caso de retry,
+    evitando duplicar venda/entrega/compra/carregamento por rede instável ou
+    duplo clique.
+  - **A-03:** `register_spot_sale` deixa de aceitar `unit_price` do cliente —
+    busca o preço vigente no servidor, mesmo padrão já adotado em
+    `create_order_for_driver` (RN-032).
+  - Tudo em `0022_security_hardening_p0.sql`.
+  - **Gaps que ficam para uma frente dedicada** (P1/P2 do plano de correção da
+    auditoria, não cobertos nesta rodada): suíte de testes automatizados de
+    RLS/concorrência/idempotência e CI (A-06); rate limit/anti-enumeração no
+    bloqueio de login (A-07); colunas restritas nas políticas de
+    `vehicles_write_driver`/`journeys` (A-08 residual, já mitigado
+    indiretamente pelo C-02); fechamento como reconciliação calculada em vez
+    de flags informadas; correlação ponta a ponta na auditoria; contrato
+    `/api/v1` formal; code splitting/bundle; acessibilidade; backup/restore e
+    LGPD.
 
 ### Known gaps (fora desta versão)
 
