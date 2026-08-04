@@ -9,12 +9,16 @@ import {
   Plus,
   Trash2,
   ShieldCheck,
+  Info,
+  ListOrdered,
+  UserPlus,
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
-import { journeyApi, extractErrorCode, type JourneyItemInput, type PaymentInput } from "@/lib/journey";
+import { journeyApi, extractErrorCode, type PaymentInput } from "@/lib/journey";
+import { computeDepositCharge } from "@/lib/deposits";
 import type {
   Journey,
   Vehicle,
@@ -24,6 +28,9 @@ import type {
   Delivery,
   SpotSale,
   JourneyClosing,
+  Order,
+  OrderItem,
+  Employee,
 } from "@/types/database";
 
 export default function Jornada() {
@@ -44,6 +51,7 @@ export default function Jornada() {
 function DriverJourney({ employeeId, baseId }: { employeeId: string | null; baseId: string | null }) {
   const [loading, setLoading] = useState(true);
   const [journey, setJourney] = useState<Journey | null>(null);
+  const [queuedJourney, setQueuedJourney] = useState<Journey | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -61,13 +69,12 @@ function DriverJourney({ employeeId, baseId }: { employeeId: string | null; base
     setJourney((j as Journey) ?? null);
 
     if (!j) {
-      const { data: v } = await supabase
-        .from("vehicles")
-        .select("*")
-        .eq("status", "disponivel")
-        .eq("active", true)
-        .eq("base_id", baseId ?? "");
+      const [{ data: v }, { data: queued }] = await Promise.all([
+        supabase.from("vehicles").select("*").eq("status", "disponivel").eq("active", true).eq("base_id", baseId ?? ""),
+        supabase.from("journeys").select("*").eq("driver_employee_id", employeeId).eq("status", "fila").maybeSingle(),
+      ]);
       setVehicles((v as Vehicle[]) ?? []);
+      setQueuedJourney((queued as Journey) ?? null);
     }
     setLoading(false);
   }, [employeeId, baseId]);
@@ -79,7 +86,9 @@ function DriverJourney({ employeeId, baseId }: { employeeId: string | null; base
   if (loading) return <p className="text-sm text-slate-500">Carregando…</p>;
 
   if (!journey) {
-    return <OpenJourneyForm vehicles={vehicles} onOpened={load} error={errorMsg} setError={setErrorMsg} />;
+    return (
+      <OpenJourneyForm vehicles={vehicles} queuedJourney={queuedJourney} onOpened={load} error={errorMsg} setError={setErrorMsg} />
+    );
   }
 
   return <ActiveJourneyPanel journey={journey} onChange={load} />;
@@ -87,11 +96,13 @@ function DriverJourney({ employeeId, baseId }: { employeeId: string | null; base
 
 function OpenJourneyForm({
   vehicles,
+  queuedJourney,
   onOpened,
   error,
   setError,
 }: {
   vehicles: Vehicle[];
+  queuedJourney: Journey | null;
   onOpened: () => void;
   error: string | null;
   setError: (e: string | null) => void;
@@ -118,6 +129,12 @@ function OpenJourneyForm({
     <div className="max-w-md mx-auto mt-6">
       <Card>
         <CardHeader title="Abrir jornada" subtitle="Selecione o veículo do dia e confira a quilometragem." />
+        {queuedJourney && (
+          <div className="flex items-start gap-2 rounded-lg bg-navy-light/60 border border-navy/10 px-3 py-2.5 text-xs text-navy mb-4">
+            <Info size={15} className="shrink-0 mt-0.5" />
+            <span>Você já tem uma jornada te esperando — só falta escolher o veículo para começar.</span>
+          </div>
+        )}
         {vehicles.length === 0 ? (
           <p className="text-sm text-slate-500">Nenhum veículo disponível na sua base no momento.</p>
         ) : (
@@ -160,8 +177,36 @@ function ActiveJourneyPanel({ journey, onChange }: { journey: Journey; onChange:
   const [stockItems, setStockItems] = useState<{ product: Product; balance: number }[]>([]);
   const [containerItems, setContainerItems] = useState<{ container: ContainerType; balance: number }[]>([]);
   const [history, setHistory] = useState<(Delivery | SpotSale)[]>([]);
+  const [assignedOrders, setAssignedOrders] = useState<{ order: Order; items: OrderItem[]; customerName: string }[]>([]);
   const [mode, setMode] = useState<"none" | "entrega" | "venda" | "retorno" | "fechar">("none");
+  const [activeOrder, setActiveOrder] = useState<{ order: Order; items: OrderItem[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadAssignedOrders = useCallback(async () => {
+    const { data: orders } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("assigned_journey_id", journey.id)
+      .eq("status", "atribuido")
+      .order("created_at");
+    const list = (orders as Order[]) ?? [];
+    if (list.length === 0) {
+      setAssignedOrders([]);
+      return;
+    }
+    const [{ data: items }, { data: customers }] = await Promise.all([
+      supabase.from("order_items").select("*").in("order_id", list.map((o) => o.id)),
+      supabase.from("customers").select("id, name").in("id", list.map((o) => o.customer_id)),
+    ]);
+    const customerMap = new Map(((customers as Pick<Customer, "id" | "name">[]) ?? []).map((c) => [c.id, c.name]));
+    setAssignedOrders(
+      list.map((o) => ({
+        order: o,
+        items: ((items as OrderItem[]) ?? []).filter((i) => i.order_id === o.id),
+        customerName: customerMap.get(o.customer_id) ?? "Cliente",
+      }))
+    );
+  }, [journey.id]);
 
   const loadStock = useCallback(async () => {
     const { data: loc } = await supabase
@@ -220,7 +265,13 @@ function ActiveJourneyPanel({ journey, onChange }: { journey: Journey; onChange:
 
   useEffect(() => {
     loadStock();
-  }, [loadStock]);
+    loadAssignedOrders();
+  }, [loadStock, loadAssignedOrders]);
+
+  function handleDeliverOrder(entry: { order: Order; items: OrderItem[] }) {
+    setActiveOrder(entry);
+    setMode("entrega");
+  }
 
   async function handleStartReturn() {
     setError(null);
@@ -281,7 +332,13 @@ function ActiveJourneyPanel({ journey, onChange }: { journey: Journey; onChange:
         <Card>
           <CardHeader title="Ações da jornada" />
           <div className="grid grid-cols-2 gap-2.5">
-            <button className="btn-secondary" onClick={() => setMode("entrega")}>
+            <button
+              className="btn-secondary"
+              onClick={() => {
+                setActiveOrder(null);
+                setMode("entrega");
+              }}
+            >
               <PackageCheck size={15} /> Entrega
             </button>
             <button className="btn-secondary" onClick={() => setMode("venda")}>
@@ -301,16 +358,46 @@ function ActiveJourneyPanel({ journey, onChange }: { journey: Journey; onChange:
         </Card>
       </div>
 
+      {assignedOrders.length > 0 && mode === "none" && (
+        <Card>
+          <CardHeader
+            title="Pedidos atribuídos"
+            subtitle="Vendas registradas para você antes de abrir a jornada — já entram na fila de entrega."
+          />
+          <ul className="divide-y divide-slate-50 text-sm">
+            {assignedOrders.map((entry) => (
+              <li key={entry.order.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium text-navy-dark">{entry.customerName}</p>
+                  <p className="text-xs text-slate-500">
+                    {entry.items.length} item(ns) — {entry.items.reduce((s, i) => s + i.quantity, 0)} unidade(s)
+                  </p>
+                </div>
+                <button className="btn-secondary" onClick={() => handleDeliverOrder(entry)}>
+                  <PackageCheck size={15} /> Entregar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {mode === "entrega" && (
         <SaleForm
           kind="entrega"
           journeyId={journey.id}
           vehicleLocationId={vehicleLocationId}
+          assignedOrder={activeOrder}
           onDone={() => {
             setMode("none");
+            setActiveOrder(null);
             loadStock();
+            loadAssignedOrders();
           }}
-          onCancel={() => setMode("none")}
+          onCancel={() => {
+            setMode("none");
+            setActiveOrder(null);
+          }}
         />
       )}
       {mode === "venda" && (
@@ -359,24 +446,29 @@ function SaleForm({
   kind,
   journeyId,
   vehicleLocationId,
+  assignedOrder,
   onDone,
   onCancel,
 }: {
   kind: "entrega" | "venda";
   journeyId: string;
   vehicleLocationId: string | null;
+  assignedOrder?: { order: Order; items: OrderItem[] } | null;
   onDone: () => void;
   onCancel: () => void;
 }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [containerTypes, setContainerTypes] = useState<ContainerType[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [customerId, setCustomerId] = useState("");
+  const [customerId, setCustomerId] = useState(assignedOrder?.order.customer_id ?? "");
   const [walkInName, setWalkInName] = useState("");
   const [address, setAddress] = useState("");
-  const [rows, setRows] = useState<
-    { productId: string; quantity: string; unitPrice: string; containerTypeId: string; containersCollected: string }[]
-  >([{ productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
+  const [rows, setRows] = useState<{ productId: string; quantity: string; unitPrice: string }[]>(
+    assignedOrder && assignedOrder.items.length > 0
+      ? assignedOrder.items.map((i) => ({ productId: i.product_id, quantity: String(i.quantity), unitPrice: String(i.unit_price) }))
+      : [{ productId: "", quantity: "", unitPrice: "" }]
+  );
+  const [containerRows, setContainerRows] = useState<{ containerTypeId: string; quantity: string }[]>([]);
   const [method, setMethod] = useState<PaymentInput["method"]>("dinheiro");
   const [amount, setAmount] = useState("");
   const [divergenceReason, setDivergenceReason] = useState("");
@@ -384,10 +476,13 @@ function SaleForm({
   const [error, setError] = useState<string | null>(null);
 
   const selectedCustomer = customers.find((c) => c.id === customerId) ?? null;
-  const total = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unitPrice) || 0), 0);
+  const itemsTotal = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unitPrice) || 0), 0);
+  const { charge: depositCharge, missingUnits } = computeDepositCharge(rows, containerRows, products);
+  const total = itemsTotal + depositCharge;
 
   // Valor recebido vem pré-carregado com o total do pedido (preço de tabela x
-  // quantidade), mas o entregador pode ajustar — é assim que a divergência aparece.
+  // quantidade + eventual cobrança de casco), mas o entregador pode ajustar — é
+  // assim que a divergência aparece.
   useEffect(() => {
     setAmount(total > 0 ? total.toFixed(2) : "");
   }, [total]);
@@ -403,17 +498,28 @@ function SaleForm({
         const priceMap = new Map((prices ?? []).map((p) => [p.product_id, Number(p.price)]));
         setProducts(list.map((p) => ({ ...p, current_price: priceMap.get(p.id) })));
       });
-    supabase.from("customers").select("*").eq("active", true).then(({ data }) => setCustomers((data as Customer[]) ?? []));
+    supabase
+      .from("customers")
+      .select("*")
+      .eq("active", true)
+      .then(({ data }) => {
+        const list = (data as Customer[]) ?? [];
+        setCustomers(list);
+        if (assignedOrder) {
+          const customer = list.find((c) => c.id === assignedOrder.order.customer_id);
+          if (customer) setAddress(customer.address ?? "");
+        }
+      });
     supabase
       .from("container_types")
       .select("*")
       .eq("active", true)
       .order("name")
       .then(({ data }) => setContainerTypes((data as ContainerType[]) ?? []));
-  }, []);
+  }, [assignedOrder]);
 
   function addRow() {
-    setRows([...rows, { productId: "", quantity: "", unitPrice: "", containerTypeId: "", containersCollected: "0" }]);
+    setRows([...rows, { productId: "", quantity: "", unitPrice: "" }]);
   }
   function removeRow(i: number) {
     setRows(rows.filter((_, idx) => idx !== i));
@@ -421,21 +527,28 @@ function SaleForm({
   function updateRow(i: number, patch: Partial<(typeof rows)[number]>) {
     setRows(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
-  /** Ao escolher o produto, sugere automaticamente o casco que ele exige — o
-   * entregador pode trocar depois se recolher um casco diferente do cliente.
-   * O preço unitário vem sempre da tabela vigente e fica fechado para edição. */
   function handleProductChange(i: number, productId: string) {
     const product = products.find((p) => p.id === productId);
     updateRow(i, {
       productId,
+      // Preço unitário vem sempre da tabela vigente — o campo fica fechado para edição.
       unitPrice: product?.current_price != null ? String(product.current_price) : "",
-      containerTypeId: product?.requires_container && product.container_type_id ? product.container_type_id : rows[i].containerTypeId,
     });
   }
   function handleCustomerChange(id: string) {
     setCustomerId(id);
     const customer = customers.find((c) => c.id === id);
     if (customer) setAddress(customer.address ?? "");
+  }
+
+  function addContainerRow() {
+    setContainerRows([...containerRows, { containerTypeId: "", quantity: "" }]);
+  }
+  function removeContainerRow(i: number) {
+    setContainerRows(containerRows.filter((_, idx) => idx !== i));
+  }
+  function updateContainerRow(i: number, patch: Partial<(typeof containerRows)[number]>) {
+    setContainerRows(containerRows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
   async function handleSubmit() {
@@ -445,16 +558,9 @@ function SaleForm({
       setError("Adicione ao menos um item.");
       return;
     }
-    if (validRows.some((r) => Number(r.containersCollected || 0) > 0 && !r.containerTypeId)) {
-      setError("Selecione o tipo do casco recolhido (útil ou não útil) para lançar corretamente no estoque.");
-      return;
-    }
-    const items: JourneyItemInput[] = validRows.map((r) => ({
-      product_id: r.productId,
-      quantity: Number(r.quantity),
-      container_type_id: r.containersCollected && Number(r.containersCollected) > 0 ? r.containerTypeId || null : null,
-      containers_collected: Number(r.containersCollected || 0),
-    }));
+    const validContainerRows = containerRows.filter((r) => r.containerTypeId && r.quantity);
+    const items = validRows.map((r) => ({ product_id: r.productId, quantity: Number(r.quantity) }));
+    const containerItems = validContainerRows.map((r) => ({ container_type_id: r.containerTypeId, quantity: Number(r.quantity) }));
     const payment: PaymentInput = {
       method,
       amount: Number(amount || 0),
@@ -465,16 +571,22 @@ function SaleForm({
     setSubmitting(true);
     try {
       if (kind === "entrega") {
-        await journeyApi.completeDelivery(journeyId, customerId || null, null, address, items, payment);
+        await journeyApi.completeDelivery(
+          journeyId,
+          customerId || null,
+          assignedOrder?.order.id ?? null,
+          address,
+          items,
+          containerItems,
+          payment
+        );
       } else {
         const saleItems = validRows.map((r) => ({
           product_id: r.productId,
           quantity: Number(r.quantity),
           unit_price: Number(r.unitPrice || 0),
-          container_type_id: r.containersCollected && Number(r.containersCollected) > 0 ? r.containerTypeId || null : null,
-          containers_collected: Number(r.containersCollected || 0),
         }));
-        await journeyApi.registerSpotSale(journeyId, customerId || null, walkInName || null, address, saleItems, payment);
+        await journeyApi.registerSpotSale(journeyId, customerId || null, walkInName || null, address, saleItems, containerItems, payment);
       }
       onDone();
     } catch (e) {
@@ -488,10 +600,21 @@ function SaleForm({
     <Card>
       <CardHeader title={kind === "entrega" ? "Registrar entrega" : "Registrar venda avulsa"} />
       <div className="space-y-4">
+        {assignedOrder && (
+          <div className="flex items-start gap-2 rounded-lg bg-navy-light/60 border border-navy/10 px-3 py-2.5 text-xs text-navy">
+            <Info size={15} className="shrink-0 mt-0.5" />
+            <span>Entregando o pedido já atribuído a esta jornada — cliente e itens vieram pré-carregados.</span>
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="label">Cliente cadastrado (opcional)</label>
-            <select className="input" value={customerId} onChange={(e) => handleCustomerChange(e.target.value)}>
+            <label className="label">Cliente cadastrado{kind === "entrega" ? "" : " (opcional)"}</label>
+            <select
+              className="input disabled:bg-slate-50 disabled:text-slate-500"
+              value={customerId}
+              onChange={(e) => handleCustomerChange(e.target.value)}
+              disabled={!!assignedOrder}
+            >
               <option value="">— Consumidor eventual —</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -524,7 +647,12 @@ function SaleForm({
             <div key={i} className="flex flex-wrap items-end gap-2">
               <div className="flex-1 min-w-[160px]">
                 <label className="label text-[11px]">Produto</label>
-                <select className="input" value={r.productId} onChange={(e) => handleProductChange(i, e.target.value)}>
+                <select
+                  className="input disabled:bg-slate-50 disabled:text-slate-500"
+                  value={r.productId}
+                  onChange={(e) => handleProductChange(i, e.target.value)}
+                  disabled={!!assignedOrder}
+                >
                   <option value="">Selecione…</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -535,62 +663,67 @@ function SaleForm({
               </div>
               <div className="w-20">
                 <label className="label text-[11px]">Quantidade</label>
-                <input className="input" type="number" value={r.quantity} onChange={(e) => updateRow(i, { quantity: e.target.value })} />
+                <input
+                  className="input disabled:bg-slate-50 disabled:text-slate-500"
+                  type="number"
+                  value={r.quantity}
+                  onChange={(e) => updateRow(i, { quantity: e.target.value })}
+                  disabled={!!assignedOrder}
+                />
               </div>
               <div className="w-28">
                 <label className="label text-[11px]">Preço unitário (R$)</label>
                 <input className="input bg-slate-50 text-slate-500" type="number" value={r.unitPrice} disabled readOnly />
               </div>
-              <button type="button" className="btn-ghost px-2.5" onClick={() => removeRow(i)} aria-label="Remover item">
+              {!assignedOrder && (
+                <button type="button" className="btn-ghost px-2.5" onClick={() => removeRow(i)} aria-label="Remover item">
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </div>
+          ))}
+          {!assignedOrder && (
+            <button type="button" className="btn-ghost" onClick={addRow}>
+              <Plus size={14} /> Adicionar item
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-2 pt-4 border-t border-slate-100">
+          <label className="label mb-0">Cascos recolhidos do cliente (úteis e/ou não úteis)</label>
+          {containerRows.map((r, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[160px]">
+                <label className="label text-[11px]">Tipo do casco</label>
+                <select className="input" value={r.containerTypeId} onChange={(e) => updateContainerRow(i, { containerTypeId: e.target.value })}>
+                  <option value="">Selecione…</option>
+                  {containerTypes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.classification === "nao_util" ? " (não útil)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="w-24">
+                <label className="label text-[11px]">Quantidade</label>
+                <input className="input" type="number" value={r.quantity} onChange={(e) => updateContainerRow(i, { quantity: e.target.value })} />
+              </div>
+              <button type="button" className="btn-ghost px-2.5" onClick={() => removeContainerRow(i)} aria-label="Remover casco">
                 <Trash2 size={15} />
               </button>
             </div>
           ))}
-          <button type="button" className="btn-ghost" onClick={addRow}>
-            <Plus size={14} /> Adicionar item
+          <button type="button" className="btn-ghost" onClick={addContainerRow}>
+            <Plus size={14} /> Adicionar casco
           </button>
+          {missingUnits > 0 && (
+            <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-1.5">
+              Faltam {missingUnits} casco(s) para bater com a quantidade vendida — cobrança de R$ {depositCharge.toFixed(2)}{" "}
+              adicionada ao total do pedido.
+            </p>
+          )}
         </div>
-
-        {rows.some((r) => r.productId) && (
-          <div className="space-y-2 pt-4 border-t border-slate-100">
-            <label className="label mb-0">Cascos recolhidos do cliente (opcional)</label>
-            {rows.map((r, i) => {
-              if (!r.productId) return null;
-              const productName = products.find((p) => p.id === r.productId)?.name ?? `Item ${i + 1}`;
-              return (
-                <div key={i} className="flex flex-wrap items-end gap-2">
-                  <span className="text-[12.5px] text-slate-500 min-w-[140px]">{productName}</span>
-                  <div className="w-32">
-                    <label className="label text-[11px]">Cascos recolhidos</label>
-                    <input
-                      className="input"
-                      type="number"
-                      value={r.containersCollected}
-                      onChange={(e) => updateRow(i, { containersCollected: e.target.value })}
-                    />
-                  </div>
-                  <div className="w-44">
-                    <label className="label text-[11px]">Tipo do casco</label>
-                    <select
-                      className="input"
-                      value={r.containerTypeId}
-                      onChange={(e) => updateRow(i, { containerTypeId: e.target.value })}
-                      disabled={!r.containersCollected || Number(r.containersCollected) <= 0}
-                    >
-                      <option value="">Selecione…</option>
-                      {containerTypes.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                          {c.classification === "nao_util" ? " (não útil)" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
           <div>
@@ -603,7 +736,9 @@ function SaleForm({
             </select>
           </div>
           <div>
-            <label className="label">Valor total do pedido (R$)</label>
+            <label className="label">
+              Valor total do pedido (R$){depositCharge > 0 ? ` — inclui R$${depositCharge.toFixed(2)} de casco` : ""}
+            </label>
             <input className="input bg-slate-50 text-slate-500" value={total.toFixed(2)} disabled readOnly />
           </div>
           <div>
@@ -704,22 +839,28 @@ function ClosingForm({ journey, onDone, onCancel }: { journey: Journey; onDone: 
 function BackOfficeJourneys() {
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [closings, setClosings] = useState<JourneyClosing[]>([]);
+  const [employees, setEmployees] = useState<Pick<Employee, "id" | "name">[]>([]);
+  const [vehicles, setVehicles] = useState<Pick<Vehicle, "id" | "plate">[]>([]);
+  const [availableDrivers, setAvailableDrivers] = useState<Pick<Employee, "id" | "name">[]>([]);
+  const [queueDriverId, setQueueDriverId] = useState("");
+  const [queueing, setQueueing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data: j } = await supabase
-      .from("journeys")
-      .select("*")
-      .in("status", ["aberta", "em_retorno"])
-      .order("started_at", { ascending: false });
-    setJourneys((j as Journey[]) ?? []);
-
-    const { data: c } = await supabase
-      .from("journey_closings")
-      .select("*")
-      .eq("status", "pendente")
-      .order("closed_at", { ascending: false });
+    const [{ data: j }, { data: c }, { data: e }, { data: v }] = await Promise.all([
+      supabase.from("journeys").select("*").in("status", ["aberta", "em_retorno", "fila"]).order("started_at", { ascending: false }),
+      supabase.from("journey_closings").select("*").eq("status", "pendente").order("closed_at", { ascending: false }),
+      supabase.from("employees").select("id, name").eq("role", "entregador").eq("active", true).order("name"),
+      supabase.from("vehicles").select("id, plate"),
+    ]);
+    const activeJourneys = (j as Journey[]) ?? [];
+    setJourneys(activeJourneys);
     setClosings((c as JourneyClosing[]) ?? []);
+    const allDrivers = (e as Pick<Employee, "id" | "name">[]) ?? [];
+    setEmployees(allDrivers);
+    setVehicles((v as Pick<Vehicle, "id" | "plate">[]) ?? []);
+    const driversWithJourney = new Set(activeJourneys.map((x) => x.driver_employee_id));
+    setAvailableDrivers(allDrivers.filter((d) => !driversWithJourney.has(d.id)));
   }, []);
 
   useEffect(() => {
@@ -736,6 +877,37 @@ function BackOfficeJourneys() {
     }
   }
 
+  async function handleQueue() {
+    if (!queueDriverId) return;
+    setError(null);
+    setQueueing(true);
+    try {
+      await journeyApi.queueJourneyForDriver(queueDriverId);
+      setQueueDriverId("");
+      load();
+    } catch (e) {
+      setError(extractErrorCode((e as Error).message).text);
+    } finally {
+      setQueueing(false);
+    }
+  }
+
+  const employeeMap = new Map(employees.map((e) => [e.id, e.name]));
+  const vehicleMap = new Map(vehicles.map((v) => [v.id, v.plate]));
+  const todayStr = new Date().toDateString();
+  // RN: jornadas devem ser sempre finalizadas no dia — sinaliza qualquer jornada
+  // aberta/em retorno que ficou aberta além do dia em que começou.
+  const staleJourneys = journeys.filter(
+    (j) => j.status !== "fila" && new Date(j.started_at).toDateString() !== todayStr
+  );
+
+  const statusLabel: Record<string, string> = { aberta: "Aberta", em_retorno: "Em retorno", fila: "Na fila" };
+  const statusTone: Record<string, "success" | "warning" | "neutral"> = {
+    aberta: "success",
+    em_retorno: "warning",
+    fila: "neutral",
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -749,6 +921,43 @@ function BackOfficeJourneys() {
           <span>{error}</span>
         </div>
       )}
+
+      {staleJourneys.length > 0 && (
+        <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-100 px-3 py-2.5 text-xs text-amber-800">
+          <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+          <span>
+            {staleJourneys.length} jornada(s) não foram finalizadas no mesmo dia em que começaram — jornadas devem ser
+            sempre fechadas no dia: {staleJourneys.map((j) => employeeMap.get(j.driver_employee_id) ?? "Entregador").join(", ")}.
+          </span>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader
+          title="Colocar jornada na fila"
+          subtitle="Cria uma jornada para o entregador sem veículo — ele escolhe o veículo e assume ao abrir a própria jornada."
+        />
+        {availableDrivers.length === 0 ? (
+          <p className="text-sm text-slate-500">Todos os entregadores já têm jornada aberta, em retorno ou na fila.</p>
+        ) : (
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="flex-1 min-w-[200px]">
+              <label className="label">Entregador</label>
+              <select className="input" value={queueDriverId} onChange={(e) => setQueueDriverId(e.target.value)}>
+                <option value="">Selecione…</option>
+                {availableDrivers.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button className="btn-primary" disabled={!queueDriverId || queueing} onClick={handleQueue}>
+              <UserPlus size={15} /> {queueing ? "Colocando…" : "Colocar na fila"}
+            </button>
+          </div>
+        )}
+      </Card>
 
       <Card>
         <CardHeader title="Fechamentos pendentes de aprovação" />
@@ -784,28 +993,36 @@ function BackOfficeJourneys() {
       <Card>
         <CardHeader title="Jornadas ativas" />
         {journeys.length === 0 ? (
-          <p className="text-sm text-slate-500">Nenhuma jornada aberta no momento.</p>
+          <p className="text-sm text-slate-500">Nenhuma jornada aberta, em retorno ou na fila no momento.</p>
         ) : (
           <table className="table-clean">
             <thead>
               <tr>
+                <th>Entregador</th>
+                <th>Veículo</th>
                 <th>Início</th>
                 <th>Status</th>
                 <th>Km inicial</th>
               </tr>
             </thead>
             <tbody>
-              {journeys.map((j) => (
-                <tr key={j.id}>
-                  <td>{new Date(j.started_at).toLocaleString("pt-BR")}</td>
-                  <td>
-                    <Badge tone={j.status === "aberta" ? "success" : "warning"}>
-                      {j.status === "aberta" ? "Aberta" : "Em retorno"}
-                    </Badge>
-                  </td>
-                  <td>{j.odometer_start}</td>
-                </tr>
-              ))}
+              {journeys.map((j) => {
+                const isStale = staleJourneys.some((s) => s.id === j.id);
+                return (
+                  <tr key={j.id}>
+                    <td>{employeeMap.get(j.driver_employee_id) ?? "—"}</td>
+                    <td>{j.vehicle_id ? vehicleMap.get(j.vehicle_id) ?? "—" : "—"}</td>
+                    <td>
+                      {j.status === "fila" ? "—" : new Date(j.started_at).toLocaleString("pt-BR")}
+                      {isStale && <ListOrdered size={12} className="inline ml-1.5 text-amber-600" />}
+                    </td>
+                    <td>
+                      <Badge tone={statusTone[j.status] ?? "neutral"}>{statusLabel[j.status] ?? j.status}</Badge>
+                    </td>
+                    <td>{j.odometer_start ?? "—"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
