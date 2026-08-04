@@ -196,13 +196,27 @@ Formato baseado em Keep a Changelog e versões em SemVer.
     na hora de vender.
   - Valor estimado do pedido ganhou destaque num card no topo do modal, logo
     abaixo do título.
+- **App mobile nativo do entregador (2026-08-03):** primeira versão em
+  `mobile/` (React Native + Expo, TypeScript), separado do sistema web —
+  ver ADR-003. Cobre o fluxo completo do entregador (abrir jornada, ver
+  estoque do veículo, atender pedidos atribuídos, registrar entrega/venda
+  avulsa com casco e pagamento confirmados na hora, iniciar retorno, fechar
+  jornada), reaproveitando o mesmo projeto Supabase e as mesmas RPCs do app
+  web — nenhum schema novo. Login por CPF portado com
+  `@react-native-async-storage/async-storage` como storage de sessão e
+  `expo-device` no lugar de `navigator.userAgent`. Só o perfil `entregador`
+  entra no v1; qualquer outro papel recebe uma tela de aviso.
+- Removida do app web a página `/mobile` ("Ver app do entregador") — era só
+  uma prévia mockada da ideia do app nativo; agora que o app nativo existe de
+  verdade em `mobile/`, a prévia não fazia mais sentido.
 
 ### Known gaps (fora desta versão)
 
 - Dashboard ainda usa dados de demonstração (`src/data/mock.ts`); Vendas já foi
   ligada ao banco (entregas, vendas avulsas e pagamentos reais).
-- App mobile nativo do entregador não existe ainda — o fluxo de jornada roda na web,
-  responsivo, reaproveitando a mesma API do Supabase.
+- App mobile nativo do entregador (`mobile/`) está no v1 — cobre o fluxo completo de
+  jornada, mas ainda não foi rodado/testado num device real nem publicado em loja
+  (falta EAS Build); perfil de gestor operacional ainda não existe no app mobile.
 - Recuperação de senha self-service (esqueci minha senha) não existe — hoje é sempre
   um admin trocando a senha de outro usuário, ou o próprio usuário logado trocando a
   sua em "Meu perfil".
